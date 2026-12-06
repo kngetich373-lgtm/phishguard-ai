@@ -72,6 +72,7 @@ class UserOut(BaseModel):
     team_id: str | None
     team_role: str | None = None
     is_email_verified: bool = True
+    mfa_enabled: bool = False
 
     class Config:
         from_attributes = True
