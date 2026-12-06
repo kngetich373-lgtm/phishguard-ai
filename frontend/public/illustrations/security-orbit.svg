@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 600" role="img" aria-labelledby="title desc">
+<title id="title">PhishGuard AI security monitoring illustration</title>
+<desc id="desc">A stylized shield surrounded by a secure digital network, threat indicators and a scanning interface.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e9f8ef"/><stop offset="1" stop-color="#d6f0e1"/></linearGradient>
+ <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#087443"/><stop offset="1" stop-color="#19a66a"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".98"/><stop offset="1" stop-color="#f4fbf6" stop-opacity=".94"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#145c3b" flood-opacity=".14"/></filter>
+</defs>
+<circle cx="380" cy="295" r="250" fill="url(#bg)"/>
+<circle cx="380" cy="295" r="205" fill="none" stroke="#9bd9b5" stroke-width="1.5" stroke-dasharray="5 10"/>
+<circle cx="380" cy="295" r="158" fill="none" stroke="#a9dfbe" stroke-width="1.5"/>
+<g stroke="#76c79a" stroke-width="2" opacity=".8"><path d="M125 205 245 155 350 205 490 135 630 210"/><path d="m145 420 130-70 115 80 130-65 100 60"/><path d="m245 155 30 195 75-145 40 225 100-295 30 230"/></g>
+<g fill="#fff" stroke="#77c99a" stroke-width="3"><circle cx="125" cy="205" r="8"/><circle cx="245" cy="155" r="8"/><circle cx="490" cy="135" r="8"/><circle cx="630" cy="210" r="8"/><circle cx="145" cy="420" r="8"/><circle cx="275" cy="350" r="8"/><circle cx="590" cy="425" r="8"/></g>
+<g filter="url(#shadow)">
+ <rect x="80" y="90" width="210" height="112" rx="18" fill="url(#glass)" stroke="#d7eadf"/>
+ <circle cx="111" cy="124" r="7" fill="#12a66a"/><rect x="129" y="119" width="118" height="9" rx="4.5" fill="#b6d9c3"/>
+ <rect x="108" y="151" width="145" height="7" rx="3.5" fill="#dcebe1"/><rect x="108" y="169" width="94" height="7" rx="3.5" fill="#dcebe1"/>
+ <rect x="490" y="365" width="190" height="120" rx="18" fill="url(#glass)" stroke="#d7eadf"/>
+ <circle cx="523" cy="401" r="13" fill="#e4f6eb"/><path d="m517 401 5 5 9-11" fill="none" stroke="#087443" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+ <rect x="547" y="395" width="103" height="8" rx="4" fill="#b6d9c3"/><rect x="516" y="430" width="132" height="7" rx="3.5" fill="#dcebe1"/><rect x="516" y="448" width="94" height="7" rx="3.5" fill="#dcebe1"/>
+</g>
+<g filter="url(#shadow)">
+ <path d="M380 126 500 170v107c0 92-53 149-120 190-67-41-120-98-120-190V170z" fill="url(#shield)"/>
+ <path d="M380 151 476 186v89c0 73-40 122-96 160-56-38-96-87-96-160v-89z" fill="none" stroke="#b8f0ce" stroke-width="2" opacity=".65"/>
+ <path d="m326 286 37 37 76-84" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g filter="url(#shadow)"><circle cx="575" cy="160" r="39" fill="#fff" stroke="#e1eee5"/><path d="M575 139v22l15 9" fill="none" stroke="#087443" stroke-width="5" stroke-linecap="round"/><circle cx="575" cy="160" r="24" fill="none" stroke="#9bd9b5" stroke-width="3"/></g>
+<g filter="url(#shadow)"><circle cx="170" cy="300" r="33" fill="#fff" stroke="#e1eee5"/><path d="M170 280v40m-20-20h40" stroke="#087443" stroke-width="4" stroke-linecap="round"/></g>
+<g fill="#087443" opacity=".7"><circle cx="350" cy="70" r="5"/><circle cx="655" cy="300" r="5"/><circle cx="100" cy="330" r="4"/><circle cx="430" cy="515" r="5"/></g>
+</svg>
