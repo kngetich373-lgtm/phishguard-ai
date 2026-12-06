@@ -80,6 +80,7 @@ import re
 import socket
 import urllib.request
 import urllib.parse
+from app.services.ssrf_protection import safe_fetch_final_url
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -395,47 +396,24 @@ def resolves_in_dns(host: str, timeout: float = 3.0) -> bool | None:
 
 
 def final_redirect_domain(url: str, timeout: float = 6.0) -> str | None:
-    """Follow redirects and return the registrable domain the URL actually
-    lands on. Returns None on failure/no network. A mismatch between the
-    domain shown to the user and the domain actually reached is a classic
-    cloaking technique."""
-    try:
-        initial = urllib.parse.urlsplit(url)
-        if initial.scheme not in {"http", "https"} or not initial.hostname:
-            return None
-        if initial.hostname.lower() in {"localhost"} or initial.hostname.lower().endswith(".localhost"):
-            return None
-        for item in socket.getaddrinfo(initial.hostname, initial.port or (443 if initial.scheme == "https" else 80)):
-            ip = ipaddress.ip_address(item[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                return None
-    except (socket.gaierror, ValueError):
-        return None
+    """Safely follow a bounded redirect chain and return its registrable domain.
 
-    class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
-            try:
-                parsed = urllib.parse.urlsplit(newurl)
-                if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-                    return None
-                for item in socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80)):
-                    ip = ipaddress.ip_address(item[4][0])
-                    if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                        return None
-            except (socket.gaierror, ValueError):
-                return None
-            return super().redirect_request(req, fp, code, msg, headers, newurl)
-
+    Every hop is resolved and checked immediately before connecting. The
+    connection is pinned to one validated public IP, preventing DNS rebinding
+    between validation and socket creation. Redirects to non-public targets,
+    unsupported schemes, credentials, or non-standard ports are rejected.
+    """
     try:
-        request = urllib.request.Request(url, headers={"User-Agent": "url-scam-detector/1.0"})
-        opener = urllib.request.build_opener(SafeRedirectHandler)
-        with opener.open(request, timeout=timeout) as response:
-            final_url = response.geturl()
+        final_url = safe_fetch_final_url(url, timeout=timeout, max_redirects=5)
+        if not final_url:
+            return None
         final_ext = tldextract.extract(final_url)
         if not final_ext.suffix:
             return None
         return f"{final_ext.domain}.{final_ext.suffix}"
     except Exception:
+        # Network inspection is an optional signal; failures are unknown,
+        # never evidence that the destination is safe.
         return None
 
 
