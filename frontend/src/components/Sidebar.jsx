@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   ShieldCheck, Link2, MessageSquareWarning, Mail, Bell,
-  LayoutDashboard, FileBarChart, Users, KeyRound, LogOut, ShieldCheck,
+  LayoutDashboard, FileBarChart, Users, KeyRound, LogOut,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
