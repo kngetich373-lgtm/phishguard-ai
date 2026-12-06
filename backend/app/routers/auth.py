@@ -31,6 +31,7 @@ from app.services.auth_sessions import (
 )
 from app.services.email_delivery import deliver_account_email
 from app.services.mfa import (
+    matching_totp_counter,
     decrypt_secret,
     encrypt_secret,
     generate_secret,
@@ -69,6 +70,60 @@ async def _record_failed_login(db: AsyncSession, user_id: str, now: datetime) ->
     await db.commit()
     if result.rowcount != 1:
         raise HTTPException(status_code=423, detail="Account temporarily locked")
+
+
+
+
+async def _consume_totp_code(
+    db: AsyncSession,
+    user: User,
+    code: str | None,
+    transition: str | None = None,
+) -> bool:
+    """Atomically consume a TOTP time step and optionally change MFA state."""
+    if not user.mfa_secret_encrypted:
+        return False
+    try:
+        secret = decrypt_secret(user.mfa_secret_encrypted)
+    except ValueError:
+        return False
+    counter = matching_totp_counter(secret, code)
+    if counter is None:
+        return False
+
+    values = {"mfa_last_counter": counter}
+    conditions = [
+        User.id == user.id,
+        User.mfa_secret_encrypted == user.mfa_secret_encrypted,
+        or_(User.mfa_last_counter.is_(None), User.mfa_last_counter < counter),
+    ]
+    if transition == "enable":
+        conditions.append(User.mfa_enabled.is_(False))
+        values["mfa_enabled"] = True
+        values["token_version"] = User.token_version + 1
+    elif transition == "disable":
+        conditions.append(User.mfa_enabled.is_(True))
+        values["mfa_enabled"] = False
+        values["mfa_secret_encrypted"] = None
+        values["token_version"] = User.token_version + 1
+    elif transition is None:
+        conditions.append(User.mfa_enabled.is_(True))
+    else:
+        raise ValueError("Unsupported MFA transition")
+
+    result = await db.execute(update(User).where(*conditions).values(**values))
+    await db.commit()
+    return result.rowcount == 1
+
+
+async def _revoke_all_refresh_tokens(db: AsyncSession, user_id: str) -> None:
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.owner_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    await db.commit()
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
@@ -140,9 +195,7 @@ async def login(
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     if user.mfa_enabled:
-        if not user.mfa_secret_encrypted or not verify_totp(
-            decrypt_secret(user.mfa_secret_encrypted), payload.mfa_code
-        ):
+        if not await _consume_totp_code(db, user, payload.mfa_code):
             await _record_failed_login(db, user.id, now)
             raise HTTPException(status_code=401, detail="Incorrect email or MFA code")
 
@@ -294,11 +347,10 @@ async def enable_mfa(
 ):
     if not current_user.mfa_secret_encrypted:
         raise HTTPException(status_code=409, detail="Start MFA setup first")
-    if not verify_totp(decrypt_secret(current_user.mfa_secret_encrypted), payload.code):
-        raise HTTPException(status_code=400, detail="Invalid MFA code")
-    current_user.mfa_enabled = True
-    await db.commit()
-    return MessageResponse(message="MFA enabled")
+    if not await _consume_totp_code(db, current_user, payload.code, transition="enable"):
+        raise HTTPException(status_code=400, detail="Invalid, expired, or already-used MFA code")
+    await _revoke_all_refresh_tokens(db, current_user.id)
+    return MessageResponse(message="MFA enabled; sign in again")
 
 
 @router.post("/mfa/disable", response_model=MessageResponse)
@@ -309,17 +361,9 @@ async def disable_mfa(
 ):
     if not current_user.mfa_enabled or not current_user.mfa_secret_encrypted:
         raise HTTPException(status_code=409, detail="MFA is not enabled")
-    if not verify_totp(decrypt_secret(current_user.mfa_secret_encrypted), payload.code):
-        raise HTTPException(status_code=400, detail="Invalid MFA code")
-    current_user.mfa_enabled = False
-    current_user.mfa_secret_encrypted = None
-    current_user.token_version += 1
-    await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.owner_id == current_user.id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(timezone.utc).replace(tzinfo=None))
-    )
-    await db.commit()
+    if not await _consume_totp_code(db, current_user, payload.code, transition="disable"):
+        raise HTTPException(status_code=400, detail="Invalid, expired, or already-used MFA code")
+    await _revoke_all_refresh_tokens(db, current_user.id)
     return MessageResponse(message="MFA disabled; sign in again")
 
 
