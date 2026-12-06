@@ -183,6 +183,7 @@ class TeamMemberOut(BaseModel):
     email: str
     full_name: str
     is_admin: bool
+    is_email_verified: bool = True
 
     class Config:
         from_attributes = True
