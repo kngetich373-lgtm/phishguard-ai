@@ -12,7 +12,8 @@ fi
 normalize_pg_url() {
   case "$1" in
     postgresql+asyncpg://*) printf 'postgresql://%s' "${1#postgresql+asyncpg://}" ;;
-    postgresql://*|postgres://*) printf '%s' "$1" ;;
+    postgresql://*) printf '%s' "$1" ;;
+    postgres://*) printf 'postgresql://%s' "${1#postgres://}" ;;
     *) return 1 ;;
   esac
 }
