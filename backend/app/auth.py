@@ -49,16 +49,28 @@ async def _resolve_access_token(token: str, db: AsyncSession) -> User:
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(
+            token,
+            settings.secret_key,
+            algorithms=[settings.algorithm],
+            options={"require": ["exp", "sub", "ver"]},
+        )
         user_id = payload.get("sub")
-        if not user_id:
+        token_version = payload.get("ver")
+        if (
+            not isinstance(user_id, str)
+            or not user_id
+            or isinstance(token_version, bool)
+            or not isinstance(token_version, int)
+            or token_version < 0
+        ):
             raise credentials_exception
     except jwt.PyJWTError:
         raise credentials_exception
 
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
-    if user is None or payload.get("ver", 0) != user.token_version:
+    if user is None or token_version != user.token_version:
         raise credentials_exception
     if settings.email_verification_required and not user.is_email_verified:
         raise HTTPException(status_code=403, detail="Verify your email address to continue")
