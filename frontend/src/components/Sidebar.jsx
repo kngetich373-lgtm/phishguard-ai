@@ -18,6 +18,7 @@ const NAV = [
     { to: "/api-access", label: "API Access", icon: KeyRound },
     { to: "/reports", label: "Reporting Suite", icon: FileBarChart },
     { to: "/privacy", label: "Privacy & Data", icon: ShieldCheck },
+    { to: "/security", label: "Account Security", icon: KeyRound },
   ]},
 ];
 
