@@ -327,6 +327,14 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(locked.status_code, 423)
 
+    def test_gmail_oauth_is_not_advertised_as_available(self):
+        status = self.client.get("/api/scan/email/gmail/status")
+        self.assertEqual(status.status_code, 200, status.text)
+        self.assertFalse(status.json()["configured"])
+        self.assertFalse(status.json()["available"])
+        start = self.client.get("/api/scan/email/gmail/oauth/start")
+        self.assertEqual(start.status_code, 501)
+
     def test_mfa_setup_enable_login_and_disable(self):
         email, user = self.register()
         auth = {"Authorization": f"Bearer {user['access_token']}"}
