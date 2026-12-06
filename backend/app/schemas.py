@@ -1,6 +1,7 @@
 """Pydantic request/response schemas."""
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from typing import Literal
 
 
 # ---------- Auth ----------
@@ -21,6 +22,10 @@ class UserCreate(BaseModel):
 class TeamInviteRequest(BaseModel):
     email: EmailStr
     full_name: str = Field(default="", max_length=120)
+
+
+class TeamRoleUpdate(BaseModel):
+    role: Literal["admin", "analyst", "viewer"]
 
 
 class TeamInviteAcceptRequest(BaseModel):
@@ -54,6 +59,7 @@ class UserOut(BaseModel):
     full_name: str
     is_admin: bool
     team_id: str | None
+    team_role: str | None = None
 
     class Config:
         from_attributes = True
@@ -184,6 +190,7 @@ class TeamMemberOut(BaseModel):
     full_name: str
     is_admin: bool
     is_email_verified: bool = True
+    team_role: str | None = None
 
     class Config:
         from_attributes = True
