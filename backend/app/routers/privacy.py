@@ -4,14 +4,16 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_user, verify_password
 from app.database import get_db
 from app.models import Alert, Scan, User
-from app.schemas import MessageResponse
+from app.schemas import AccountDeletionRequest, MessageResponse
+from app.routers.auth import _consume_totp_code
+from app.services.account_deletion import AccountDeletionConflict, delete_account_data
 
 router = APIRouter(prefix="/api/privacy", tags=["privacy"])
 
@@ -92,3 +94,29 @@ async def delete_personal_scan_history(
     deleted = max(result.rowcount or 0, 0)
     await db.commit()
     return MessageResponse(message=f"Deleted {deleted} personal scan records and associated alerts")
+
+
+
+@router.delete("/account", response_model=MessageResponse)
+async def delete_account(
+    payload: AccountDeletionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Permanently delete the authenticated account after password/MFA reauthentication."""
+    if not verify_password(payload.password, current_user.hashed_password):
+        raise HTTPException(status_code=401, detail="Reauthentication failed")
+    if current_user.mfa_enabled:
+        if not await _consume_totp_code(db, current_user, payload.mfa_code):
+            raise HTTPException(status_code=401, detail="A valid, unused MFA code is required")
+    try:
+        counts = await delete_account_data(db, current_user)
+    except AccountDeletionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return MessageResponse(
+        message=(
+            "Account permanently deleted. Removed "
+            f"{counts['scans']} scans, {counts['alerts']} alerts, "
+            f"{counts['api_keys']} API keys, and associated authentication records."
+        )
+    )
