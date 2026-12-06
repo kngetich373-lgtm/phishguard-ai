@@ -7,6 +7,9 @@ Docs available at:  http://localhost:8000/docs
 import time
 import json
 import logging
+import re
+import uuid
+from contextvars import ContextVar
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -24,6 +27,16 @@ from app.services.websocket_manager import manager
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
+request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def normalize_request_id(value: str | None) -> str:
+    if value and _REQUEST_ID_PATTERN.fullmatch(value):
+        return value
+    return str(uuid.uuid4())
+
+
 redis_client = Redis.from_url(settings.redis_url, decode_responses=True) if settings.redis_url else None
 
 
@@ -34,6 +47,7 @@ class JsonLogFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
+            "request_id": request_id_context.get(),
         }
         if record.exc_info:
             entry["exception_type"] = record.exc_info[0].__name__
@@ -47,6 +61,27 @@ if settings.environment in {"production", "prod"}:
         root_logger.addHandler(logging.StreamHandler())
     for handler in root_logger.handlers:
         handler.setFormatter(JsonLogFormatter())
+
+
+class RequestTracingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        request_id = normalize_request_id(request.headers.get("x-request-id"))
+        request.state.request_id = request_id
+        token = request_id_context.set(request_id)
+        started = time.monotonic()
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = request_id
+            logger.info(
+                "http_request_completed method=%s path=%s status=%s duration_ms=%s",
+                request.method,
+                request.url.path,
+                response.status_code,
+                round((time.monotonic() - started) * 1000),
+            )
+            return response
+        finally:
+            request_id_context.reset(token)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -113,6 +148,7 @@ app = FastAPI(
 )
 
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestTracingMiddleware)
 app.add_middleware(SimpleRateLimitMiddleware)
 
 app.add_middleware(
@@ -161,6 +197,11 @@ async def root():
 @app.get("/api/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/api/health/live")
+async def liveness():
+    return {"status": "alive"}
 
 
 @app.get("/api/ready")
