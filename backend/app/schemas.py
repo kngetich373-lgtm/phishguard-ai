@@ -120,7 +120,7 @@ class SMSScanRequest(BaseModel):
     def sms_message_not_blank(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("Message must contain non-whitespace characters")
-        if "\\x00" in value:
+        if "\x00" in value:
             raise ValueError("Message cannot contain null bytes")
         return value
 
@@ -141,7 +141,7 @@ class EmailScanRequest(BaseModel):
     def email_body_not_blank(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("Email body must contain non-whitespace characters")
-        if "\\x00" in value:
+        if "\x00" in value:
             raise ValueError("Email body cannot contain null bytes")
         return value
 
