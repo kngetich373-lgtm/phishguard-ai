@@ -95,7 +95,7 @@ class OneTimeTokenRequest(BaseModel):
 
 class AccountDeletionRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
-    mfa_code: str | None = Field(default=None, pattern=r"^\\d{6}$")
+    mfa_code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
 class MessageResponse(BaseModel):
