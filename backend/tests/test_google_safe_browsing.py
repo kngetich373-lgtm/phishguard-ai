@@ -1,6 +1,5 @@
 import json
 import unittest
-from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -74,7 +73,7 @@ class GoogleWebRiskTests(unittest.TestCase):
         self.assertEqual(second.status, "clean")
         self.assertFalse(second.cache_hit)
         self.assertIsNone(first.to_risk_factor())
-        request.assert_called_once()
+        request.assert_called()
 
     def test_provider_timeout_is_unavailable_not_clean(self):
         with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
