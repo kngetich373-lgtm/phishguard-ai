@@ -142,7 +142,7 @@ things are intentionally left as documented next steps rather than guessed at:
 2. **Switch to Postgres**: set `APP_ENV=production` and `DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/phishguard` in the root `.env`.
 3. **Gmail integration**: the OAuth flow is scaffolded but not wired to live credentials (that requires *your own* Google Cloud OAuth client — a security/consent-screen decision only you should make). See the detailed inline comment in `backend/app/routers/email_scanner.py`.
 4. **Multi-instance alerts**: the WebSocket manager is in-memory and works great for a single backend process. If you scale to multiple API workers/containers, back it with Redis pub/sub instead (noted in `websocket_manager.py`).
-5. **Threat-intel enrichment**: VirusTotal and Google Safe Browsing are not integrated; the scanners currently use heuristics.
+5. **Threat-intel enrichment**: the commercial Google Web Risk Lookup API is available as an opt-in URL-scanning provider. It is disabled by default; enabling it sends the full submitted URL, including query parameters, to Google. Configure `THREAT_INTEL_ENABLED=true` and `GOOGLE_WEB_RISK_API_KEY` only after privacy disclosure and consent. Provider outages are treated as unavailable, never as clean.
 6. **Operational readiness**: configure TLS termination, encrypted backups and restore drills, monitoring/alerting, and an incident-response process before public launch. Rate limiting is enabled; production requires Redis and fails closed if Redis protection is unavailable.
 
 ---
@@ -162,8 +162,20 @@ things are intentionally left as documented next steps rather than guessed at:
 | Delivery/shipping spoof | | ✅ | |
 | Attachment lures | | | ✅ |
 
-Every scan is scored 0–100 and classified: **0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe.
+URL risk scores are 0–100 and classified: **exactly 0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe. Official-domain allowlisting is exact registrable-domain matching; lookalike domains and deceptive subdomains are not trusted.
 
+
+## Detection evaluation
+
+Run the deterministic, offline URL-scanner evaluation against a labelled CSV (`url,label`, with labels `legitimate` or `phishing`):
+
+```bash
+cd backend
+python scripts/evaluate_detection.py datasets/smoke/url_detection_smoke.csv
+python scripts/evaluate_detection.py datasets/smoke/url_detection_smoke.csv --include-results
+```
+
+The evaluator disables live WHOIS, DNS, certificate-transparency, redirect, and external threat-intelligence requests. It reports precision, recall, F1, accuracy, false-positive/false-negative rates, confusion counts, and verdict distribution. The checked-in smoke dataset is synthetic and is only a pipeline/regression fixture; its metrics are **not** a claim of real-world accuracy. Production calibration requires a large, independently labelled, current, geographically diverse dataset with domain-level and time-based separation to avoid leakage.
 
 ## Production deployment
 
