@@ -49,7 +49,7 @@ class MigrationTests(unittest.TestCase):
                     "SELECT version_num FROM alembic_version"
                 ).fetchone()[0]
             self.assertTrue({"users", "teams", "api_keys", "scans", "alerts"} <= tables)
-            self.assertEqual(revision, "d7e8f9a0b1c2")
+            self.assertEqual(revision, "f1a2b3c4d5e6")
 
     def test_legacy_sqlite_records_are_preserved_and_api_keys_hashed(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -109,7 +109,7 @@ class MigrationTests(unittest.TestCase):
 
             with closing(sqlite3.connect(path)) as connection:
                 user = connection.execute(
-                    "SELECT email, is_email_verified, failed_login_attempts, token_version, mfa_enabled, team_role "
+                    "SELECT email, is_email_verified, failed_login_attempts, token_version, mfa_enabled, mfa_last_counter, team_role "
                     "FROM users WHERE id='user-1'"
                 ).fetchone()
                 scan = connection.execute(
@@ -120,7 +120,7 @@ class MigrationTests(unittest.TestCase):
                 ).fetchone()
 
             self.assertEqual(user[0], "legacy@example.com")
-            self.assertEqual(user[1:], (0, 0, 0, 0, "owner"))
+            self.assertEqual(user[1:], (0, 0, 0, 0, None, "owner"))
             self.assertEqual(scan[0], "legacy scan")
             self.assertEqual(key, key_hash)
             self.assertNotEqual(key, "pg_live_legacy_existing_key")
