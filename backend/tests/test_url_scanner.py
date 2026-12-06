@@ -3,6 +3,8 @@ from unittest.mock import patch
 
 from app.ml.ml_model import _load, predict_url
 from app.routers.url_scanner import normalize_and_validate_url
+from app.services.scoring import classify
+from app.services.url_detection import generate_report, score_url
 
 
 class UrlScannerTests(unittest.TestCase):
@@ -41,6 +43,41 @@ class UrlScannerTests(unittest.TestCase):
     def test_feature_count_is_validated_in_loader(self):
         bundle = _load()
         self.assertEqual(len(bundle["feature_names"]), bundle["model"].n_features_in_)
+
+
+    def test_safe_verdict_requires_exactly_zero_risk(self):
+        self.assertEqual(classify(0), "safe")
+        self.assertEqual(classify(0.1), "suspicious")
+        self.assertEqual(classify(29), "suspicious")
+        self.assertEqual(classify(30), "suspicious")
+        self.assertEqual(classify(64.9), "suspicious")
+        self.assertEqual(classify(65), "malicious")
+        self.assertEqual(classify(84.9), "malicious")
+        self.assertEqual(classify(85), "very_malicious")
+
+    def test_official_domains_have_zero_risk_in_offline_scoring(self):
+        for url in (
+            "https://paypal.com",
+            "https://www.paypal.com",
+            "https://google.com",
+            "https://chatgpt.com",
+            "https://openai.com",
+        ):
+            with self.subTest(url=url):
+                score, _ = score_url(url, check_domain_age=False)
+                report = generate_report(url, check_live_signals=False)
+                self.assertEqual(score, 0)
+                self.assertEqual(report["risk_percentage"], 0)
+                self.assertEqual(report["verdict"], "safe")
+
+    def test_brand_lookalikes_are_not_trusted_domains(self):
+        from app.services.url_detection import is_trusted_official_domain
+
+        self.assertFalse(is_trusted_official_domain("https://paypal.com.attacker.example"))
+        self.assertFalse(is_trusted_official_domain("https://paypa1.com"))
+        self.assertFalse(is_trusted_official_domain("https://paypal-login.example.com"))
+        score, _ = score_url("https://paypa1.com", check_domain_age=False)
+        self.assertGreater(score, 0)
 
     def test_legitimate_url_regression_does_not_depend_on_hardcoded_domains(self):
         # Offline predictions are deliberately not asserted as universally
