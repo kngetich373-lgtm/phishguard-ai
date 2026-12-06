@@ -1,38 +1,51 @@
 """
-Trained ML classifier for URL phishing detection - the drop-in model that
-url_detection.py's own docstring anticipated ("a real ML/GBM/logistic-
-regression model ... can be dropped in later to replace or augment the
-scoring without touching callers").
+Load and run the bundled URL classification model.
 
-Trained on GregaVrbancic/Phishing-Dataset (88,647 real labeled URLs, 111
-structural/lexical/network features). Held-out test set (13,298 URLs never
-used in training or model selection):
-    accuracy   96.9%
-    ROC-AUC    99.5%
-    precision  95.4% (phishing class)
-    recall     96.1% (phishing class)
-See training_report.json for the full breakdown, confusion matrix, and
-per-fold cross-validation numbers - please read those before trusting a
-"96.9% accurate" headline number; it's a held-out estimate, not a guarantee
-against URLs unlike anything in the training set (e.g. brand-new attack
-patterns, or the many features that silently fall back to "unknown" when a
-live lookup fails/times out).
+The artifact is a HistGradientBoostingClassifier with 111 named features.
+No dataset or independently reproducible training/evaluation artifacts are
+included, so this module does not claim a verified accuracy statistic.
 """
 from __future__ import annotations
 
 import joblib
+import math
+import pandas as pd
 from pathlib import Path
 
 from .feature_extractor import extract_features
 
 _MODEL_PATH = Path(__file__).parent / "phishing_url_model.joblib"
 _bundle = None
+FEATURE_COUNT = 111
+
+
+class ModelUnavailableError(RuntimeError):
+    pass
 
 
 def _load():
     global _bundle
     if _bundle is None:
-        _bundle = joblib.load(_MODEL_PATH)
+        if not _MODEL_PATH.is_file():
+            raise ModelUnavailableError(f"Model artifact not found: {_MODEL_PATH.name}")
+        try:
+            bundle = joblib.load(_MODEL_PATH)
+        except Exception as exc:
+            raise ModelUnavailableError("Model artifact could not be loaded") from exc
+        if not isinstance(bundle, dict):
+            raise ModelUnavailableError("Model artifact has an invalid bundle format")
+        model = bundle.get("model")
+        feature_names = bundle.get("feature_names")
+        if model is None or not hasattr(model, "predict_proba"):
+            raise ModelUnavailableError("Model artifact does not provide predict_proba")
+        if not isinstance(feature_names, list) or len(feature_names) != FEATURE_COUNT:
+            raise ModelUnavailableError("Model artifact has invalid feature metadata")
+        if hasattr(model, "n_features_in_") and int(model.n_features_in_) != len(feature_names):
+            raise ModelUnavailableError("Model feature count does not match artifact metadata")
+        fitted_names = getattr(model, "feature_names_in_", None)
+        if fitted_names is not None and list(fitted_names) != feature_names:
+            raise ModelUnavailableError("Model feature order does not match artifact metadata")
+        _bundle = bundle
     return _bundle
 
 
@@ -42,7 +55,7 @@ def predict_url(raw_url: str, check_live_signals: bool = True) -> dict:
         {
           "phishing_probability": 0.0-1.0,
           "predicted_label": "phishing" | "legitimate",
-          "model_name": "random_forest",
+          "model_name": "HistGradientBoostingClassifier",
           "features_used": {...}   # for debugging / transparency
         }
     """
@@ -50,10 +63,27 @@ def predict_url(raw_url: str, check_live_signals: bool = True) -> dict:
     model, feature_names = bundle["model"], bundle["feature_names"]
 
     feats = extract_features(raw_url, check_live_signals=check_live_signals)
-    row = [[feats.get(f, -1) for f in feature_names]]
+    missing = [name for name in feature_names if name not in feats]
+    if missing:
+        raise ModelUnavailableError(f"Missing model features: {len(missing)}")
+    values = [feats[name] for name in feature_names]
+    if any(value is None or (isinstance(value, float) and not math.isfinite(value)) for value in values):
+        raise ModelUnavailableError("Model received missing or non-finite feature values")
+    row = pd.DataFrame([values], columns=feature_names, dtype="float64")
 
-    proba = model.predict_proba(row)[0][1]
-    label = "phishing" if proba >= 0.5 else "legitimate"
+    probability = model.predict_proba(row)
+    if probability.shape != (1, len(model.classes_)):
+        raise ModelUnavailableError("Model returned an invalid probability shape")
+    phishing_indices = [
+        i for i, label in enumerate(model.classes_)
+        if str(label).lower() in {"1", "phishing", "malicious", "true"}
+    ]
+    if len(phishing_indices) != 1:
+        raise ModelUnavailableError("Model class mapping could not identify the phishing class")
+    p = float(probability[0, phishing_indices[0]])
+    if not math.isfinite(p) or not 0.0 <= p <= 1.0:
+        raise ModelUnavailableError("Model returned an invalid phishing probability")
+    label = "phishing" if p >= 0.5 else "legitimate"
 
     # Confidence: how many of the live/network features actually resolved
     # vs fell back to "unknown" (-1). The model was trained mostly on rows
@@ -77,11 +107,15 @@ def predict_url(raw_url: str, check_live_signals: bool = True) -> dict:
     else:
         confidence = "low (most live lookups failed - verdict is unreliable, driven mostly by URL text alone)"
 
+    model_name = type(model).__name__
+    model_version = bundle.get("model_version", "1.0.0")
+
     return {
-        "phishing_probability": round(float(proba), 4),
+        "phishing_probability": round(p, 4),
         "predicted_label": label,
         "confidence": confidence,
-        "model_name": bundle["model_name"],
+        "model_name": model_name,
+        "model_version": str(model_version),
         "features_used": feats,
     }
 

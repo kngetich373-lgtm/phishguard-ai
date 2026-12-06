@@ -9,12 +9,18 @@ from app.schemas import SMSScanRequest, ScanResult
 from app.services.sms_detection import score_sms
 from app.services.scoring import classify
 from app.services.websocket_manager import manager
+from app.auth import get_scan_user
+from app.models import User
 
 router = APIRouter(prefix="/api/scan/sms", tags=["sms-analyzer"])
 
 
 @router.post("", response_model=ScanResult)
-async def scan_sms(payload: SMSScanRequest, db: AsyncSession = Depends(get_db)):
+async def scan_sms(
+    payload: SMSScanRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_scan_user),
+):
     score, reasons = score_sms(payload.message, payload.sender)
     verdict = classify(score)
 
@@ -24,6 +30,7 @@ async def scan_sms(payload: SMSScanRequest, db: AsyncSession = Depends(get_db)):
         verdict=Verdict(verdict),
         risk_score=score,
         reasons_json=json.dumps(reasons),
+        owner_id=current_user.id if current_user else None,
     )
     db.add(scan)
     await db.commit()
@@ -35,6 +42,7 @@ async def scan_sms(payload: SMSScanRequest, db: AsyncSession = Depends(get_db)):
             message=payload.message[:120],
             severity=Verdict(verdict),
             scan_id=scan.id,
+            owner_id=current_user.id if current_user else None,
         )
         db.add(alert)
         await db.commit()
@@ -44,6 +52,7 @@ async def scan_sms(payload: SMSScanRequest, db: AsyncSession = Depends(get_db)):
             "message": alert.message,
             "severity": verdict,
             "created_at": alert.created_at.isoformat(),
+            "owner_id": alert.owner_id,
         })
 
     return ScanResult(

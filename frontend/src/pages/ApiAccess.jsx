@@ -4,6 +4,7 @@ import { fetchApiKeys, createApiKey } from "../api/client";
 
 const SNIPPET = `curl -X POST https://your-domain.com/api/scan/url \\
   -H "Content-Type: application/json" \\
+  -H "X-API-Key: pg_live_your_key" \\
   -d '{"url": "https://example.com/reset-password"}'`;
 
 export default function ApiAccess() {
@@ -27,8 +28,8 @@ export default function ApiAccess() {
   const handleCreate = async () => {
     setCreating(true);
     try {
-      await createApiKey("Default key");
-      load();
+      const response = await createApiKey("Default key");
+      setKeys((current) => [response.data, ...current]);
     } finally {
       setCreating(false);
     }
