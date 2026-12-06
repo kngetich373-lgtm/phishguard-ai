@@ -102,3 +102,6 @@ export const removeTeamMember = (memberId) => client.delete(`/team/members/${mem
 export const updateTeamMemberRole = (memberId, role) => client.patch(`/team/members/${memberId}/role`, { role });
 
 export const confirmEmailVerification = (token) => client.post("/auth/email-verification/confirm", { token });
+
+export const requestPasswordReset = (email) => client.post("/auth/password-reset/request", { email });
+export const confirmPasswordReset = (token, new_password) => client.post("/auth/password-reset/confirm", { token, new_password });
