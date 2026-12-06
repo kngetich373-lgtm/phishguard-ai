@@ -288,6 +288,7 @@ class SecurityTests(unittest.TestCase):
 
         with (
             patch("app.routers.auth.settings.email_verification_required", True),
+            patch("app.routers.auth.create_one_time_token", capture_token),
             patch("app.routers.auth.deliver_account_email", capture_email),
         ):
             email, registration = self.register()
@@ -356,8 +357,15 @@ class SecurityTests(unittest.TestCase):
     def test_email_verification_required_blocks_session_until_token_is_consumed(self):
         sent = {}
 
+        from app.services.auth_sessions import create_one_time_token as create_token
+
+        async def capture_token(db, user, purpose):
+            token = await create_token(db, user, purpose)
+            sent["token"] = token
+            return token
+
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = re.search(r"token=([^\\s]+)", body).group(1)
+            sent["body"] = body
 
         email = f"{secrets.token_hex(6)}@example.com"
         with (
@@ -374,6 +382,7 @@ class SecurityTests(unittest.TestCase):
             )
             self.assertEqual(registered.status_code, 201, registered.text)
             self.assertFalse(registered.json()["user"]["is_email_verified"])
+            self.assertIn(sent["token"], sent["body"])
             auth = {"Authorization": f"Bearer {registered.json()['access_token']}"}
             self.assertEqual(self.client.get("/api/auth/me", headers=auth).status_code, 403)
 
