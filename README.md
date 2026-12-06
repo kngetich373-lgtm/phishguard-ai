@@ -165,6 +165,10 @@ things are intentionally left as documented next steps rather than guessed at:
 URL risk scores are 0–100 and classified: **exactly 0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe. Official-domain allowlisting is exact registrable-domain matching; lookalike domains and deceptive subdomains are not trusted.
 
 
+## Multi-factor authentication
+
+Users can configure TOTP-based MFA from the Account Security page. Enabling MFA issues ten single-use recovery codes; the raw codes are shown once, while only SHA-256 hashes are stored. Each recovery code can be used once at login as an alternative to a TOTP code. Disabling MFA requires a fresh TOTP code and invalidates existing sessions. Recovery codes are deleted when MFA is disabled or the account is deleted. Keep the displayed codes in a secure password manager; they are not recoverable by support.
+
 ## Privacy controls and data retention
 
 Authenticated users can export their personal account profile, scan history, and alerts as JSON with `GET /api/privacy/export`, or permanently delete their personal scan history and associated alerts with `DELETE /api/privacy/scans`. These operations do not delete the account or other team members' records. Team administrators should review the impact of deleting scans they created that are visible to their team.
