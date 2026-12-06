@@ -79,9 +79,9 @@ export const logoutUser = (refreshToken) => {
 };
 
 // ---- Scanning ----
-export const scanUrl = (url) => client.post("/scan/url", { url });
-export const scanSms = (message, sender) => client.post("/scan/sms", { message, sender });
-export const scanEmail = (subject, body, sender) => client.post("/scan/email", { subject, body, sender });
+export const scanUrl = (url, shareWithGoogleWebRisk = false) => client.post("/scan/url", { url, share_with_google_web_risk: shareWithGoogleWebRisk });
+export const scanSms = (message, sender, shareWithGoogleWebRisk = false) => client.post("/scan/sms", { message, sender, share_with_google_web_risk: shareWithGoogleWebRisk });
+export const scanEmail = (subject, body, sender, shareWithGoogleWebRisk = false) => client.post("/scan/email", { subject, body, sender, share_with_google_web_risk: shareWithGoogleWebRisk });
 
 // ---- Alerts ----
 export const fetchAlerts = () => client.get("/alerts");
