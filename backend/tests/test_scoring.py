@@ -9,7 +9,8 @@ class VerdictClassificationTests(unittest.TestCase):
     def test_all_four_verdict_thresholds(self):
         cases = (
             (0, "safe"),
-            (29.9, "safe"),
+            (0.0001, "suspicious"),
+            (29.9, "suspicious"),
             (30, "suspicious"),
             (64.9, "suspicious"),
             (65, "malicious"),
