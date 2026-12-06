@@ -5,6 +5,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database import Base
+from app.schemas import AccountDeletionRequest
+from pydantic import ValidationError
 from app.models import (
     Alert, ApiKey, OneTimeToken, RefreshToken, RevokedAccessToken,
     Scan, ScanType, Team, User, Verdict,
@@ -24,6 +26,13 @@ class AccountDeletionTests(unittest.IsolatedAsyncioTestCase):
 
     async def count(self, db, model):
         return (await db.execute(select(func.count()).select_from(model))).scalar_one()
+
+
+    async def test_account_deletion_requires_a_six_digit_totp_when_provided(self):
+        payload = AccountDeletionRequest(password="correct horse battery", mfa_code="123456")
+        self.assertEqual(payload.mfa_code, "123456")
+        with self.assertRaises(ValidationError):
+            AccountDeletionRequest(password="correct horse battery", mfa_code="not-a-code")
 
     async def test_account_deletion_removes_personal_records(self):
         async with self.sessions() as db:
