@@ -17,7 +17,7 @@ import { fetchSummary } from "../api/client";
    ink/60    #8FA39A   -- secondary text
 ------------------------------------------------------------------ */
 
-const COLORS = { safe: "#10B981", suspicious: "#D9A441", malicious: "#E5484D" };
+const COLORS = { safe: "#10B981", suspicious: "#D9A441", malicious: "#E5484D", very_malicious: "#6E1018" };
 
 function useCountUp(target, duration = 900) {
   const [value, setValue] = useState(0);
@@ -72,8 +72,9 @@ function VerdictBadge({ verdict }) {
     safe: { label: "Safe", cls: "text-[#10B981] bg-[#10B981]/10 border-[#10B981]/25" },
     suspicious: { label: "Suspicious", cls: "text-[#D9A441] bg-[#D9A441]/10 border-[#D9A441]/25" },
     malicious: { label: "Malicious", cls: "text-[#E5484D] bg-[#E5484D]/10 border-[#E5484D]/25" },
+    very_malicious: { label: "Very Malicious", cls: "text-[#6E1018] bg-[#6E1018]/10 border-[#6E1018]/25" },
   };
-  const v = map[verdict] || map.safe;
+  const v = map[verdict] || { label: "Unknown", cls: "text-[#6B7280] bg-[#6B7280]/10 border-[#6B7280]/25" };
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${v.cls}`}>
       <span className="w-1.5 h-1.5 rounded-full bg-current" />
@@ -118,6 +119,7 @@ export default function Dashboard() {
     { name: "Safe", value: summary.safe_count, key: "safe" },
     { name: "Suspicious", value: summary.suspicious_count, key: "suspicious" },
     { name: "Malicious", value: summary.malicious_count, key: "malicious" },
+    { name: "Very Malicious", value: summary.very_malicious_count || 0, key: "very_malicious" },
   ];
 
   const typeData = Object.entries(summary.scans_by_type).map(([type, count]) => ({ type, count }));
@@ -160,11 +162,12 @@ export default function Dashboard() {
           Monitor phishing threats detected across your organization.
         </p>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
           <Stat label="Total scans" value={summary.total_scans} icon={Activity} delay={0} />
           <Stat label="Safe" value={summary.safe_count} accent="text-[#10B981]" icon={ShieldCheck} delay={80} />
           <Stat label="Suspicious" value={summary.suspicious_count} accent="text-[#D9A441]" icon={ShieldAlert} delay={160} />
           <Stat label="Malicious" value={summary.malicious_count} accent="text-[#E5484D]" icon={ShieldX} delay={240} />
+          <Stat label="Very malicious" value={summary.very_malicious_count || 0} accent="text-[#6E1018]" icon={ShieldX} delay={320} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
