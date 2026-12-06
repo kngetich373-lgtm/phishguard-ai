@@ -477,6 +477,86 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(unrelated_history.status_code, 200, unrelated_history.text)
         self.assertNotIn(scan_id, {item["id"] for item in unrelated_history.json()})
 
+    def test_team_admin_removal_revokes_member_access_and_refresh(self):
+        _, owner = self.register(team_name="Removal Team")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        invited = self.client.post(
+            "/api/team/invite",
+            headers=owner_auth,
+            json={
+                "email": f"{secrets.token_hex(6)}@example.com",
+                "password": "a-strong-test-password",
+                "full_name": "Member To Remove",
+            },
+        )
+        self.assertEqual(invited.status_code, 200, invited.text)
+        member = invited.json()
+        member_id = member["user"]["id"]
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
+
+        removed = self.client.delete(
+            f"/api/team/members/{member_id}",
+            headers=owner_auth,
+        )
+        self.assertEqual(removed.status_code, 204, removed.text)
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=member_auth).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/refresh",
+                json={"refresh_token": member["refresh_token"]},
+            ).status_code,
+            401,
+        )
+
+        _, another_team = self.register(team_name="Other Removal Team")
+        other_auth = {"Authorization": f"Bearer {another_team['access_token']}"}
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{owner['user']['id']}",
+                headers=other_auth,
+            ).status_code,
+            404,
+        )
+
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{owner['user']['id']}",
+                headers=owner_auth,
+            ).status_code,
+            400,
+        )
+
+    def test_team_member_cannot_remove_another_member(self):
+        _, owner = self.register(team_name="Member Permissions")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        first = self.client.post(
+            "/api/team/invite",
+            headers=owner_auth,
+            json={
+                "email": f"{secrets.token_hex(6)}@example.com",
+                "password": "a-strong-test-password",
+            },
+        )
+        second = self.client.post(
+            "/api/team/invite",
+            headers=owner_auth,
+            json={
+                "email": f"{secrets.token_hex(6)}@example.com",
+                "password": "a-strong-test-password",
+            },
+        )
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(second.status_code, 200, second.text)
+        member_auth = {"Authorization": f"Bearer {first.json()['access_token']}"}
+        denied = self.client.delete(
+            f"/api/team/members/{second.json()['user']['id']}",
+            headers=member_auth,
+        )
+        self.assertEqual(denied.status_code, 403)
+
     def test_team_invitation_requires_team_admin(self):
         _, owner = self.register(team_name="Red Team")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
