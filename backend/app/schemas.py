@@ -24,6 +24,13 @@ class TeamInviteRequest(BaseModel):
     full_name: str = Field(default="", max_length=120)
 
 
+
+
+
+class TeamOwnershipTransferRequest(BaseModel):
+    new_owner_id: str = Field(min_length=1, max_length=64)
+
+
 class TeamRoleUpdate(BaseModel):
     role: Literal["admin", "analyst", "viewer"]
 
