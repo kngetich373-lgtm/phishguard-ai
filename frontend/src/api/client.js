@@ -96,3 +96,6 @@ export const createApiKey = (label) => client.post("/reports/api-keys", null, { 
 // ---- Team ----
 export const fetchMyTeam = () => client.get("/team/me");
 export const inviteMember = (payload) => client.post("/team/invite", payload);
+
+export const acceptTeamInvite = (payload) => client.post("/team/invite/accept", payload);
+export const removeTeamMember = (memberId) => client.delete(`/team/members/${memberId}`);
