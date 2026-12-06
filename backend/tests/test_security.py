@@ -440,6 +440,43 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(denied.status_code, 404)
 
+    def test_scan_history_is_shared_within_team_but_isolated_between_teams(self):
+        _, team_owner = self.register(team_name="North Operations")
+        owner_auth = {"Authorization": f"Bearer {team_owner['access_token']}"}
+        invited = self.client.post(
+            "/api/team/invite",
+            headers=owner_auth,
+            json={
+                "email": f"{secrets.token_hex(6)}@example.com",
+                "password": "a-strong-test-password",
+                "full_name": "Team Member",
+            },
+        )
+        self.assertEqual(invited.status_code, 200, invited.text)
+        member_auth = {"Authorization": f"Bearer {invited.json()['access_token']}"}
+
+        scan = self.client.post(
+            "/api/scan/sms",
+            headers=owner_auth,
+            json={"message": "Your parcel is ready for collection."},
+        )
+        self.assertEqual(scan.status_code, 200, scan.text)
+        scan_id = scan.json()["id"]
+
+        shared_history = self.client.get("/api/reports/history", headers=member_auth)
+        self.assertEqual(shared_history.status_code, 200, shared_history.text)
+        self.assertIn(scan_id, {item["id"] for item in shared_history.json()})
+
+        shared_summary = self.client.get("/api/reports/summary", headers=member_auth)
+        self.assertEqual(shared_summary.status_code, 200, shared_summary.text)
+        self.assertGreaterEqual(shared_summary.json()["total_scans"], 1)
+
+        _, unrelated_team = self.register(team_name="South Operations")
+        unrelated_auth = {"Authorization": f"Bearer {unrelated_team['access_token']}"}
+        unrelated_history = self.client.get("/api/reports/history", headers=unrelated_auth)
+        self.assertEqual(unrelated_history.status_code, 200, unrelated_history.text)
+        self.assertNotIn(scan_id, {item["id"] for item in unrelated_history.json()})
+
     def test_team_invitation_requires_team_admin(self):
         _, owner = self.register(team_name="Red Team")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
