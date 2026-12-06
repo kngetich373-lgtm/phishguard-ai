@@ -18,6 +18,23 @@ class UserCreate(BaseModel):
         return value
 
 
+class TeamInviteRequest(BaseModel):
+    email: EmailStr
+    full_name: str = Field(default="", max_length=120)
+
+
+class TeamInviteAcceptRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=512)
+    password: str = Field(min_length=12, max_length=256)
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        return value
+
+
 class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=256)
