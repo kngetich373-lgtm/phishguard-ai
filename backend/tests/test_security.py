@@ -434,6 +434,9 @@ class SecurityTests(unittest.TestCase):
             )
         self.assertEqual(enabled.status_code, 200, enabled.text)
         self.assertIn("sign in again", enabled.json()["message"])
+        recovery_codes = enabled.json()["recovery_codes"]
+        self.assertEqual(len(recovery_codes), 10)
+        self.assertEqual(len(set(recovery_codes)), 10)
         self.assertEqual(
             self.client.post(
                 "/api/auth/refresh",
@@ -447,6 +450,25 @@ class SecurityTests(unittest.TestCase):
             json={"email": email, "password": "a-strong-test-password"},
         )
         self.assertEqual(no_code.status_code, 401)
+
+        recovery_login = self.client.post(
+            "/api/auth/login",
+            json={
+                "email": email,
+                "password": "a-strong-test-password",
+                "mfa_code": recovery_codes[0],
+            },
+        )
+        self.assertEqual(recovery_login.status_code, 200, recovery_login.text)
+        recovery_replay = self.client.post(
+            "/api/auth/login",
+            json={
+                "email": email,
+                "password": "a-strong-test-password",
+                "mfa_code": recovery_codes[0],
+            },
+        )
+        self.assertEqual(recovery_replay.status_code, 401)
 
         login_code = totp_code(secret, base_time + 30)
         with patch("app.services.mfa.time.time", return_value=base_time + 30):
