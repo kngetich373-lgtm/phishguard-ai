@@ -332,7 +332,7 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/scan/sms", json={"message": "   "}).status_code, 422)
         self.assertEqual(self.client.post("/api/scan/email", json={"body": "x" * 20_001}).status_code, 422)
         self.assertEqual(self.client.post("/api/scan/email", json={"body": "  "}).status_code, 422)
-        self.assertEqual(self.client.post("/api/scan/sms", json={"message": "hello\\x00world"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/scan/sms", json={"message": "hello\x00world"}).status_code, 422)
         self.assertEqual(self.client.post("/api/scan/email", json={"body": "hello", "sender": "x" * 321}).status_code, 422)
 
     def test_email_verification_required_blocks_session_until_token_is_consumed(self):
