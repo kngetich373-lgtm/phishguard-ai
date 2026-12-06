@@ -4,7 +4,7 @@ from unittest.mock import patch
 from app.ml.ml_model import _load, predict_url
 from app.routers.url_scanner import normalize_and_validate_url
 from app.services.scoring import classify
-from app.services.url_detection import generate_report, score_url
+from app.services.url_detection import RiskFactor, generate_report, score_url
 
 
 class UrlScannerTests(unittest.TestCase):
@@ -70,6 +70,16 @@ class UrlScannerTests(unittest.TestCase):
                 self.assertEqual(score, 0)
                 self.assertEqual(report["risk_percentage"], 0)
                 self.assertEqual(report["verdict"], "safe")
+
+    def test_tiny_positive_risk_never_rounds_to_safe_zero(self):
+        with patch(
+            "app.services.url_detection._collect_risk_factors",
+            return_value=[RiskFactor(0.04, "small positive signal")],
+        ):
+            report = generate_report("https://example.org", check_live_signals=False)
+        self.assertGreater(report["risk_percentage"], 0)
+        self.assertEqual(report["risk_percentage"], 0.1)
+        self.assertEqual(report["verdict"], "suspicious")
 
     def test_brand_lookalikes_are_not_trusted_domains(self):
         from app.services.url_detection import is_trusted_official_domain
