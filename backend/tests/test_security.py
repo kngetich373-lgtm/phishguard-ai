@@ -345,6 +345,10 @@ class SecurityTests(unittest.TestCase):
             422,
         )
         self.assertEqual(
+            self.client.post("/api/scan/sms", json={"message": "hello\\x00world"}).status_code,
+            422,
+        )
+        self.assertEqual(
             self.client.post("/api/scan/email", json={"body": "hello", "sender": "x" * 321}).status_code,
             422,
         )
