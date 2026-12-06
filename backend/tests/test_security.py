@@ -282,15 +282,23 @@ class SecurityTests(unittest.TestCase):
 
     def test_email_verification_is_single_use_when_required(self):
         sent = {}
+        from app.services.auth_sessions import create_one_time_token as create_token
+
+        async def capture_token(db, user, purpose):
+            token = await create_token(db, user, purpose)
+            sent["token"] = token
+            return token
 
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = body.split("token=", 1)[1].split()[0]
+            sent["body"] = body
 
         with (
             patch("app.routers.auth.settings.email_verification_required", True),
+            patch("app.routers.auth.create_one_time_token", capture_token),
             patch("app.routers.auth.deliver_account_email", capture_email),
         ):
             email, registration = self.register()
+            self.assertIn(sent["token"], sent["body"])
             blocked = self.client.post(
                 "/api/auth/login",
                 json={"email": email, "password": "a-strong-test-password"},
@@ -337,6 +345,7 @@ class SecurityTests(unittest.TestCase):
 
     def test_email_verification_required_blocks_session_until_token_is_consumed(self):
         sent = {}
+
         from app.services.auth_sessions import create_one_time_token as create_token
 
         async def capture_token(db, user, purpose):
