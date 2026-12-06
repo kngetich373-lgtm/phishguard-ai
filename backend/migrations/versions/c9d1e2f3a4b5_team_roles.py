@@ -21,7 +21,7 @@ def upgrade() -> None:
         sa.text(
             "UPDATE users SET team_role = CASE "
             "WHEN team_id IS NULL THEN NULL "
-            "WHEN is_admin = 1 THEN 'owner' "
+            "WHEN is_admin THEN 'owner' "
             "ELSE 'analyst' END"
         )
     )
