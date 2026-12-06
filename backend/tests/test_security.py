@@ -90,6 +90,26 @@ class SecurityTests(unittest.TestCase):
             401,
         )
 
+    def test_registration_enforces_password_length_and_bcrypt_byte_limit(self):
+        short = self.client.post(
+            "/api/auth/register",
+            json={"email": f"{secrets.token_hex(6)}@example.com", "password": "short-pass"},
+        )
+        self.assertEqual(short.status_code, 422)
+
+        oversized_utf8 = "é" * 37
+        too_many_bytes = self.client.post(
+            "/api/auth/register",
+            json={"email": f"{secrets.token_hex(6)}@example.com", "password": oversized_utf8},
+        )
+        self.assertEqual(too_many_bytes.status_code, 422)
+
+        too_long = self.client.post(
+            "/api/auth/register",
+            json={"email": f"{secrets.token_hex(6)}@example.com", "password": "x" * 257},
+        )
+        self.assertEqual(too_long.status_code, 422)
+
     def test_login_accepts_json_and_oauth_form(self):
         email, _ = self.register()
         json_response = self.client.post(
