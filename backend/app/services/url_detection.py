@@ -715,6 +715,8 @@ def generate_report(raw_url: str, check_live_signals: bool = True) -> dict:
 
     raw_total = sum(f.points for f in scored_factors)
     risk_percentage = round(max(0.0, min(100.0, raw_total)), 1)
+    if raw_total > 0 and risk_percentage == 0:
+        risk_percentage = 0.1
     verdict = classify_score(risk_percentage)
 
     ranked = sorted(scored_factors, key=lambda f: f.points, reverse=True)
@@ -780,10 +782,13 @@ def generate_report_with_reputation(raw_url: str, reputation_factor: dict | None
     for f in factors:
         f["weight_percent"] = round((f["points"] / new_total * 100), 1) if new_total else 0.0
 
-    report["risk_percentage"] = round(new_total, 1)
-    report["verdict"] = classify_score(new_total)
+    rounded_total = round(new_total, 1)
+    if new_total > 0 and rounded_total == 0:
+        rounded_total = 0.1
+    report["risk_percentage"] = rounded_total
+    report["verdict"] = classify_score(rounded_total)
     report["factors"] = factors
     top = factors[0]
     lead = top['reason'] if top['reason'][:2].isupper() else f"{top['reason'][0].lower()}{top['reason'][1:]}"
-    report["summary"] = f"{new_total:.0f}% risk score, primarily because {lead}."
+    report["summary"] = f"{rounded_total:g}% risk score, primarily because {lead}."
     return report
