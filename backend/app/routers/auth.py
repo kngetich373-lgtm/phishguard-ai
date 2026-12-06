@@ -36,7 +36,6 @@ from app.services.mfa import (
     encrypt_secret,
     generate_secret,
     provisioning_uri,
-    verify_totp,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
