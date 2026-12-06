@@ -30,6 +30,13 @@ client_secret*.json
 *.cred
 *.token
 
+# Database backups and checksums (never commit private production backups)
+backups/
+*.dump
+*.dump.age
+*.dump.sha256
+*.dump.age.sha256
+
 # User data and runtime artifacts
 uploads/
 runtime/
