@@ -61,7 +61,10 @@ class GoogleWebRiskTests(unittest.TestCase):
         self.assertEqual(factor["points"], 90)
         self.assertIn("SOCIAL_ENGINEERING", factor["reason"])
         request.assert_called()
-        from urllib.parse import parse_qs, urlsplit\n        submitted = parse_qs(urlsplit(request.call_args.args[0].full_url).query)\n        self.assertEqual(submitted["uri"], ["https://example.com/login"])\n        self.assertEqual(submitted["threatTypes"], ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"])
+        from urllib.parse import parse_qs, urlsplit
+        submitted = parse_qs(urlsplit(request.call_args.args[0].full_url).query)
+        self.assertEqual(submitted["uri"], ["https://example.com/login"])
+        self.assertEqual(submitted["threatTypes"], ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"])
 
     def test_no_match_is_neutral_and_not_cached(self):
         with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
