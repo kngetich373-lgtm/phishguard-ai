@@ -1,41 +1,44 @@
 export function Card({ children, className = "" }) {
   return (
-    <div className={`bg-white border border-line rounded-xl shadow-card ${className}`}>
+    <div className={`min-w-0 rounded-xl border border-line bg-white shadow-card ${className}`}>
       {children}
     </div>
   );
 }
 
 const VERDICT_MAP = {
-  safe: "bg-signal-soft text-signal",
-  suspicious: "bg-caution-soft text-caution",
-  malicious: "bg-danger-soft text-danger",
-  inconclusive: "bg-ink/[0.08] text-ink/70",
+  safe: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200",
+  suspicious: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
+  malicious: "bg-red-50 text-red-800 ring-1 ring-red-200",
+  very_malicious: "bg-rose-100 text-rose-900 ring-1 ring-rose-300",
+  "very malicious": "bg-rose-100 text-rose-900 ring-1 ring-rose-300",
 };
 
 export function VerdictBadge({ verdict }) {
+  const normalized = String(verdict || "").trim().toLowerCase().replace(/[ -]+/g, "_");
+  const label = normalized === "very_malicious" ? "Very Malicious" : normalized.charAt(0).toUpperCase() + normalized.slice(1);
   return (
-    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-semibold tracking-wide uppercase ${VERDICT_MAP[verdict] || ""}`}>
-      {verdict}
+    <span className={`inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide ${VERDICT_MAP[normalized] || "bg-slate-100 text-slate-700 ring-1 ring-slate-200"}`}>
+      {label || "Unknown"}
     </span>
   );
 }
 
 export function Stat({ label, value, accent }) {
   return (
-    <Card className="p-5">
-      <p className="text-[12px] font-medium text-ink/45 tracking-wide">{label}</p>
-      <p className={`mt-1.5 text-3xl font-display font-semibold ${accent || "text-ink"}`}>{value}</p>
+    <Card className="p-4 sm:p-5">
+      <p className="text-[12px] font-medium tracking-wide text-ink/50">{label}</p>
+      <p className={`mt-1.5 break-words font-display text-2xl font-semibold sm:text-3xl ${accent || "text-ink"}`}>{value}</p>
     </Card>
   );
 }
 
 export function Button({ children, variant = "primary", className = "", ...props }) {
-  const base = "inline-flex items-center justify-center gap-2 rounded-md text-[13.5px] font-medium px-4 py-2.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+  const base = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13.5px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50";
   const variants = {
     primary: "bg-brand text-white hover:bg-brand-dark",
-    secondary: "bg-white border border-line text-ink hover:bg-ink/[0.03]",
-    ghost: "text-ink/60 hover:text-ink hover:bg-ink/[0.04]",
+    secondary: "border border-line bg-white text-ink hover:bg-surface",
+    ghost: "text-ink/60 hover:bg-ink/[0.04] hover:text-ink",
   };
   return (
     <button className={`${base} ${variants[variant]} ${className}`} {...props}>
