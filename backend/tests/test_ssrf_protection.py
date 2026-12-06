@@ -27,6 +27,7 @@ class SSRFProtectionTests(unittest.TestCase):
             "fc00::1",
             "fe80::1",
             "224.0.0.1",
+            "ff02::1",
         ):
             with self.subTest(address=address):
                 self.assertFalse(_is_public_address(address))
