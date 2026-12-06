@@ -327,6 +327,37 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(locked.status_code, 423)
 
+    def test_email_verification_required_blocks_session_until_token_is_consumed(self):
+        sent = {}
+
+        async def capture_email(_recipient, _subject, body):
+            sent["token"] = re.search(r"token=([^\\s]+)", body).group(1)
+
+        email = f"{secrets.token_hex(6)}@example.com"
+        with (
+            patch("app.routers.auth.settings.email_verification_required", True),
+            patch("app.routers.auth.deliver_account_email", capture_email),
+        ):
+            registered = self.client.post(
+                "/api/auth/register",
+                json={
+                    "email": email,
+                    "password": "a-strong-test-password",
+                    "full_name": "Unverified User",
+                },
+            )
+            self.assertEqual(registered.status_code, 201, registered.text)
+            self.assertFalse(registered.json()["user"]["is_email_verified"])
+            auth = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+            self.assertEqual(self.client.get("/api/auth/me", headers=auth).status_code, 403)
+
+            confirmed = self.client.post(
+                "/api/auth/email-verification/confirm",
+                json={"token": sent["token"]},
+            )
+            self.assertEqual(confirmed.status_code, 200, confirmed.text)
+            self.assertTrue(self.client.get("/api/auth/me", headers=auth).json()["is_email_verified"])
+
     def test_gmail_oauth_is_not_advertised_as_available(self):
         status = self.client.get("/api/scan/email/gmail/status")
         self.assertEqual(status.status_code, 200, status.text)
