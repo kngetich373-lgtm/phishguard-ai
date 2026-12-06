@@ -49,9 +49,10 @@ class SSRFProtectionTests(unittest.TestCase):
         with self.assertRaises(SSRFBlocked):
             _validated_url("https://example.com/\nHost: localhost")
 
-    def test_literal_private_address_is_rejected_before_connect(self):
-        with self.assertRaises(SSRFBlocked):
-            resolve_public_addresses("169.254.169.254", 80)
+    def test_literal_non_public_and_multicast_addresses_are_rejected(self):
+        for address in ("169.254.169.254", "224.0.0.1", "ff02::1"):
+            with self.subTest(address=address), self.assertRaises(SSRFBlocked):
+                resolve_public_addresses(address, 80)
 
     @patch("app.services.ssrf_protection.socket.getaddrinfo")
     def test_mixed_public_and_private_dns_answers_are_rejected(self, getaddrinfo):
