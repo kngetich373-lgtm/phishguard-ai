@@ -196,7 +196,14 @@ python scripts/evaluate_detection.py datasets/smoke/url_detection_smoke.csv
 python scripts/evaluate_detection.py datasets/smoke/url_detection_smoke.csv --include-results
 ```
 
-The evaluator disables live WHOIS, DNS, certificate-transparency, redirect, and external threat-intelligence requests. It reports precision, recall, F1, accuracy, false-positive/false-negative rates, confusion counts, and verdict distribution. The checked-in smoke dataset is synthetic and is only a pipeline/regression fixture; its metrics are **not** a claim of real-world accuracy. Production calibration requires a large, independently labelled, current, geographically diverse dataset with domain-level and time-based separation to avoid leakage.
+The evaluator supports URL, SMS, and email datasets. URL CSV files require `url,label`; SMS requires `message,label` (optional `sender`); email requires `body,label` (optional `subject` and `sender`). Use `--type url|sms|email` to select the engine:
+
+```bash
+python scripts/evaluate_detection.py datasets/smoke/sms_smoke.csv --type sms
+python scripts/evaluate_detection.py datasets/smoke/email_smoke.csv --type email
+```
+
+The evaluator disables live WHOIS, DNS, certificate-transparency, redirect, and external threat-intelligence requests, including link checks embedded in SMS and email. It reports precision, recall, F1, accuracy, false-positive/false-negative rates, confusion counts, and verdict distribution. The checked-in smoke dataset is synthetic and is only a pipeline/regression fixture; its metrics are **not** a claim of real-world accuracy. Production calibration requires a large, independently labelled, current, geographically diverse dataset with domain-level and time-based separation to avoid leakage.
 
 ## Production deployment
 
