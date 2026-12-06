@@ -14,16 +14,16 @@ class RequestValidationTests(unittest.TestCase):
             SMSScanRequest(message="")
 
     def test_sms_sender_limit_is_enforced(self):
-        SMSScanRequest(message="A message", sender="s" * 320)
+        SMSScanRequest(message="A message", sender="s" * 256)
         with self.assertRaises(ValidationError):
-            SMSScanRequest(message="A message", sender="s" * 321)
+            SMSScanRequest(message="A message", sender="s" * 257)
 
     def test_email_content_limits_are_enforced(self):
-        EmailScanRequest(subject="s" * 998, body="b" * 100_000, sender="e" * 320)
+        EmailScanRequest(subject="s" * 998, body="b" * 20_000, sender="e" * 320)
         with self.assertRaises(ValidationError):
             EmailScanRequest(subject="s" * 999, body="message")
         with self.assertRaises(ValidationError):
-            EmailScanRequest(body="b" * 100_001)
+            EmailScanRequest(body="b" * 20_001)
         with self.assertRaises(ValidationError):
             EmailScanRequest(body="message", sender="e" * 321)
 
