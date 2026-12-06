@@ -9,7 +9,7 @@ import csv
 from pathlib import Path
 from typing import Iterable
 
-from app.services.url_detection import score_url
+from app.services.url_detection import classify_score, score_url
 
 
 VALID_LABELS = {"legitimate", "phishing"}
@@ -42,12 +42,7 @@ def evaluate_rows(rows: Iterable[dict[str, str]]) -> dict:
             )
 
         score, reasons = score_url(url, check_domain_age=False)
-        verdict = (
-            "safe" if score == 0 else
-            "very_malicious" if score >= 85 else
-            "malicious" if score >= 65 else
-            "suspicious"
-        )
+        verdict = classify_score(score)
         predicted_phishing = score > 0
         actual_phishing = label == "phishing"
 
