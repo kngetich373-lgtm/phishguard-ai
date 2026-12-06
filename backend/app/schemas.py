@@ -61,6 +61,13 @@ class OneTimeTokenRequest(BaseModel):
     token: str = Field(min_length=32, max_length=512)
     new_password: str | None = Field(default=None, min_length=12, max_length=256)
 
+    @field_validator("new_password")
+    @classmethod
+    def reset_password_fits_bcrypt(cls, value: str | None) -> str | None:
+        if value is not None and len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        return value
+
 
 class MessageResponse(BaseModel):
     message: str
