@@ -33,6 +33,8 @@ class AccountDeletionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload.mfa_code, "123456")
         with self.assertRaises(ValidationError):
             AccountDeletionRequest(password="correct horse battery", mfa_code="not-a-code")
+        with self.assertRaises(ValidationError):
+            AccountDeletionRequest(password="x" * 73)
 
     async def test_account_deletion_removes_personal_records(self):
         async with self.sessions() as db:
