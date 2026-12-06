@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   ShieldCheck, Link2, MessageSquareWarning, Mail, Bell,
-  LayoutDashboard, FileBarChart, Users, KeyRound, LogOut,
+  LayoutDashboard, FileBarChart, Users, KeyRound, LogOut, Menu, X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -20,69 +21,107 @@ const NAV = [
   ]},
 ];
 
+function Brand() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-600 text-white shadow-sm">
+        <ShieldCheck className="h-5 w-5" strokeWidth={2.2} />
+      </span>
+      <span className="font-display text-[16px] font-semibold tracking-tight text-ink">PhishGuard AI</span>
+    </div>
+  );
+}
+
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+
+  const close = () => setOpen(false);
+  const account = user ? (
+    <div className="flex items-center justify-between gap-3 px-2">
+      <div className="min-w-0">
+        <p className="truncate text-[13px] font-semibold text-ink">{user.full_name || user.email}</p>
+        <p className="truncate text-[11.5px] text-ink/50">{user.email}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => { logout(); navigate("/"); close(); }}
+        className="rounded-lg p-2 text-ink/50 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+        title="Log out"
+        aria-label="Log out"
+      >
+        <LogOut className="h-4 w-4" />
+      </button>
+    </div>
+  ) : (
+    <button type="button" onClick={() => { navigate("/login"); close(); }} className="w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+      Log in
+    </button>
+  );
+
+  const navigation = (
+    <nav className="flex-1 space-y-7 overflow-y-auto px-4 py-5" aria-label="Main navigation">
+      {NAV.map((group) => (
+        <div key={group.section}>
+          <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ink/40">{group.section}</p>
+          <div className="space-y-1">
+            {group.items.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={close}
+                className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 ${
+                  isActive ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100" : "text-ink/65 hover:bg-ink/[0.04] hover:text-ink"
+                }`}
+              >
+                <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={2} />
+                {label}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
 
   return (
-    <aside className="w-64 shrink-0 h-screen sticky top-0 border-r border-line bg-white flex flex-col">
-      <div className="px-6 py-6 flex items-center gap-2 border-b border-line">
-        <ShieldCheck className="w-6 h-6 text-brand" strokeWidth={2.2} />
-        <span className="font-display font-semibold text-[17px] tracking-tight">PhishGuard AI</span>
-      </div>
+    <>
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-line bg-white/95 px-4 backdrop-blur md:hidden">
+        <Brand />
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="grid h-11 w-11 place-items-center rounded-xl text-ink hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+          aria-label="Open navigation"
+          aria-expanded={open}
+          aria-controls="mobile-navigation"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      </header>
 
-      <nav className="flex-1 overflow-y-auto px-4 py-5 space-y-7">
-        {NAV.map((group) => (
-          <div key={group.section}>
-            <p className="px-2 mb-2 text-[11px] font-semibold tracking-wider text-ink/40 uppercase">
-              {group.section}
-            </p>
-            <div className="space-y-0.5">
-              {group.items.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13.5px] font-medium transition-colors ${
-                      isActive
-                        ? "bg-brand/[0.08] text-brand"
-                        : "text-ink/70 hover:bg-ink/[0.04] hover:text-ink"
-                    }`
-                  }
-                >
-                  <Icon className="w-[17px] h-[17px]" strokeWidth={2} />
-                  {label}
-                </NavLink>
-              ))}
-            </div>
-          </div>
-        ))}
-      </nav>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white md:flex">
+        <div className="border-b border-line px-6 py-5"><Brand /></div>
+        {navigation}
+        <div className="border-t border-line px-4 py-4">{account}</div>
+      </aside>
 
-      <div className="px-4 py-4 border-t border-line">
-        {user ? (
-          <div className="flex items-center justify-between px-2">
-            <div className="min-w-0">
-              <p className="text-[13px] font-medium truncate">{user.full_name || user.email}</p>
-              <p className="text-[11.5px] text-ink/45 truncate">{user.email}</p>
+      {open && (
+        <div className="fixed inset-0 z-50 md:hidden" role="presentation">
+          <button type="button" className="absolute inset-0 bg-slate-950/45" onClick={close} aria-label="Close navigation overlay" />
+          <aside id="mobile-navigation" className="absolute inset-y-0 left-0 flex w-[min(84vw,320px)] flex-col border-r border-line bg-white shadow-2xl" aria-label="Mobile navigation">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <Brand />
+              <button type="button" onClick={close} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600" aria-label="Close navigation">
+                <X className="h-5 w-5" />
+              </button>
             </div>
-            <button
-              onClick={() => { logout(); navigate("/"); }}
-              className="p-1.5 rounded-md text-ink/40 hover:text-danger hover:bg-danger-soft transition-colors"
-              title="Log out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => navigate("/login")}
-            className="w-full text-[13px] font-medium bg-brand text-white rounded-md py-2 hover:bg-brand-dark transition-colors"
-          >
-            Log in
-          </button>
-        )}
-      </div>
-    </aside>
+            {navigation}
+            <div className="border-t border-line px-4 py-4">{account}</div>
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
