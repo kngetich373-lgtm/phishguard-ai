@@ -58,7 +58,7 @@ class MfaRecoveryCodeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(row.used_at)
 
     async def test_login_schema_accepts_totp_and_recovery_code(self):
-        base = {"email": "login@example.test", "password": "correct horse battery"}
+        base = {"email": "login@example.com", "password": "correct horse battery"}
         self.assertEqual(UserLogin(**base, mfa_code="123456").mfa_code, "123456")
         self.assertEqual(UserLogin(**base, mfa_code="A1B2C3D4E5F6").mfa_code, "A1B2C3D4E5F6")
         with self.assertRaises(ValidationError):
