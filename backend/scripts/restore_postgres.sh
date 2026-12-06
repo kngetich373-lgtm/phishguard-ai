@@ -9,9 +9,24 @@ if [[ "$CONFIRM_RESTORE" != "YES" ]]; then
   echo "Restore cancelled: set CONFIRM_RESTORE=YES to acknowledge destructive replacement." >&2
   exit 2
 fi
-if [[ -n "${DATABASE_URL:-}" && "$RESTORE_DATABASE_URL" == "$DATABASE_URL" ]]; then
-  echo "Refusing to restore onto DATABASE_URL; use an isolated recovery target." >&2
-  exit 2
+normalize_pg_url() {
+  case "$1" in
+    postgresql+asyncpg://*) printf 'postgresql://%s' "${1#postgresql+asyncpg://}" ;;
+    postgresql://*|postgres://*) printf '%s' "$1" ;;
+    *) return 1 ;;
+  esac
+}
+if [[ -n "${DATABASE_URL:-}" ]]; then
+  source_normalized="$(normalize_pg_url "$DATABASE_URL")" || {
+    echo "DATABASE_URL must be a PostgreSQL URL" >&2; exit 2;
+  }
+  restore_normalized="$(normalize_pg_url "$RESTORE_DATABASE_URL")" || {
+    echo "RESTORE_DATABASE_URL must be a PostgreSQL URL" >&2; exit 2;
+  }
+  if [[ "$restore_normalized" == "$source_normalized" ]]; then
+    echo "Refusing to restore onto DATABASE_URL; use an isolated recovery target." >&2
+    exit 2
+  fi
 fi
 [[ -f "$BACKUP_FILE" ]] || { echo "Backup file not found" >&2; exit 2; }
 [[ -f "$BACKUP_FILE.sha256" ]] || { echo "Backup checksum file is required" >&2; exit 2; }
