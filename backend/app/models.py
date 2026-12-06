@@ -74,6 +74,9 @@ class User(Base):
     revoked_access_tokens: Mapped[list["RevokedAccessToken"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
+    mfa_recovery_codes: Mapped[list["MfaRecoveryCode"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
 
 
 class RefreshToken(Base):
@@ -157,3 +160,18 @@ class Alert(Base):
     read: Mapped[bool] = mapped_column(Boolean, default=False)
 
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+
+class MfaRecoveryCode(Base):
+    __tablename__ = "mfa_recovery_codes"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=gen_uuid)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    owner_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    owner: Mapped["User"] = relationship(back_populates="mfa_recovery_codes")
