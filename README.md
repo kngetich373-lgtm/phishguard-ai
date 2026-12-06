@@ -177,6 +177,8 @@ An optional `/metrics` endpoint exports request counters and latency histograms 
 
 Users can configure TOTP-based MFA from the Account Security page. Enabling MFA issues ten single-use recovery codes; the raw codes are shown once, while only SHA-256 hashes are stored. Each recovery code can be used once at login as an alternative to a TOTP code. Disabling MFA requires a fresh TOTP code and invalidates existing sessions. Recovery codes are deleted when MFA is disabled or the account is deleted. Keep the displayed codes in a secure password manager; they are not recoverable by support.
 
+Team owners can transfer ownership to another verified member from the Team page or via `POST /api/team/transfer-ownership`. The former owner becomes an admin, the new owner receives the owner role, and both accounts' active sessions are revoked. This allows the former owner to proceed with account deletion without orphaning a team.
+
 ## Privacy controls and data retention
 
 Authenticated users can export their personal account profile, scan history, and alerts as JSON with `GET /api/privacy/export`, or permanently delete their personal scan history and associated alerts with `DELETE /api/privacy/scans`. These operations do not delete the account or other team members' records. Team administrators should review the impact of deleting scans they created that are visible to their team.
