@@ -16,7 +16,6 @@ from app.schemas import URLScanRequest, ScanResult
 from app.services.url_detection import generate_report_with_reputation, is_trusted_official_domain
 from app.services.websocket_manager import manager
 from app.ml.ml_model import predict_url, ml_to_risk_factor
-from app.config import get_settings
 from app.services.google_safe_browsing import check_url_reputation
 
 logger = logging.getLogger(__name__)
