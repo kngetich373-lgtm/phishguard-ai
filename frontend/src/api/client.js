@@ -99,3 +99,5 @@ export const inviteMember = (payload) => client.post("/team/invite", payload);
 
 export const acceptTeamInvite = (payload) => client.post("/team/invite/accept", payload);
 export const removeTeamMember = (memberId) => client.delete(`/team/members/${memberId}`);
+
+export const updateTeamMemberRole = (memberId, role) => client.patch(`/team/members/${memberId}/role`, { role });
