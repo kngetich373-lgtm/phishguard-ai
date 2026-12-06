@@ -31,7 +31,7 @@ def _is_public_address(value: str) -> bool:
         return False
     # is_global excludes private, loopback, link-local, multicast, reserved,
     # unspecified, documentation and shared address space.
-    return address.is_global
+    return address.is_global and not address.is_multicast
 
 
 def resolve_public_addresses(host: str, port: int) -> list[str]:
