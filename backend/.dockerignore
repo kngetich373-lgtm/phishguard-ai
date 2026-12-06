@@ -11,3 +11,9 @@ __pycache__
 .coverage
 tests
 requirements-test.txt
+
+backups/
+*.dump
+*.dump.age
+*.dump.sha256
+*.dump.age.sha256
