@@ -10,13 +10,14 @@ const VERDICT_MAP = {
   safe: "bg-signal-soft text-signal",
   suspicious: "bg-caution-soft text-caution",
   malicious: "bg-danger-soft text-danger",
+  very_malicious: "bg-red-950 text-red-100",
   inconclusive: "bg-ink/[0.08] text-ink/70",
 };
 
 export function VerdictBadge({ verdict }) {
   return (
     <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-semibold tracking-wide uppercase ${VERDICT_MAP[verdict] || ""}`}>
-      {verdict}
+      {verdict === "very_malicious" ? "Very Malicious" : verdict}
     </span>
   );
 }
