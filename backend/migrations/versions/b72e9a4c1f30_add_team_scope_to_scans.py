@@ -16,15 +16,17 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column("scans", sa.Column("team_id", sa.String(), nullable=True))
-    op.create_foreign_key(
-        "fk_scans_team_id_teams",
-        "scans",
-        "teams",
-        ["team_id"],
-        ["id"],
-    )
-    op.create_index("ix_scans_team_id", "scans", ["team_id"], unique=False)
+    # Batch mode keeps this migration compatible with SQLite test/dev databases
+    # as well as PostgreSQL production databases.
+    with op.batch_alter_table("scans") as batch_op:
+        batch_op.add_column(sa.Column("team_id", sa.String(), nullable=True))
+        batch_op.create_foreign_key(
+            "fk_scans_team_id_teams",
+            "teams",
+            ["team_id"],
+            ["id"],
+        )
+        batch_op.create_index("ix_scans_team_id", ["team_id"], unique=False)
 
 
 def downgrade() -> None:
