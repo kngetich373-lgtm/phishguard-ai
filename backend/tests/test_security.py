@@ -377,6 +377,7 @@ class SecurityTests(unittest.TestCase):
         email = f"{secrets.token_hex(6)}@example.com"
         with (
             patch("app.routers.auth.settings.email_verification_required", True),
+            patch("app.routers.auth.create_one_time_token", capture_token),
             patch("app.routers.auth.deliver_account_email", capture_email),
         ):
             registered = self.client.post(
