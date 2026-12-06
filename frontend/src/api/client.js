@@ -100,3 +100,5 @@ export const acceptTeamInvite = (payload) => client.post("/team/invite/accept", 
 export const removeTeamMember = (memberId) => client.delete(`/team/members/${memberId}`);
 
 export const updateTeamMemberRole = (memberId, role) => client.patch(`/team/members/${memberId}/role`, { role });
+
+export const confirmEmailVerification = (token) => client.post("/auth/email-verification/confirm", { token });
