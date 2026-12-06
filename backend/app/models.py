@@ -32,6 +32,7 @@ class Verdict(str, enum.Enum):
     SAFE = "safe"
     SUSPICIOUS = "suspicious"
     MALICIOUS = "malicious"
+    VERY_MALICIOUS = "very_malicious"
 
 
 class Team(Base):
