@@ -782,7 +782,7 @@ def generate_report_with_reputation(raw_url: str, reputation_factor: dict | None
     from reputation_search.reputation_to_risk_factor(). Pass None to skip.
     """
     report = generate_report(raw_url, check_live_signals=check_live_signals)
-    if is_trusted_official_domain(raw_url) or not reputation_factor:
+    if not reputation_factor:
         return report
 
     points = reputation_factor["points"]
