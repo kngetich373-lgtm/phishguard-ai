@@ -81,7 +81,7 @@ class SettingsTests(unittest.TestCase):
             settings.forwarded_allow_ips,
             "172.30.0.10,172.30.1.0/24",
         )
-        with self.assertRaisesRegex(ValidationError, "only explicit IP addresses or CIDR"):
+        with self.assertRaisesRegex(ValidationError, "valid IP addresses or CIDR networks"):
             self.settings(forwarded_allow_ips="*")
 
     def test_unsupported_database_url_is_rejected(self):
