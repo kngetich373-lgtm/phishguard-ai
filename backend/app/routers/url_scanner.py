@@ -148,7 +148,7 @@ async def scan_url(
 
     confidence_category = "low"
     confidence_score = 0.2
-    confidence_text = "insufficient evidence"
+    confidence_text = ("official registrable domain matched; model intentionally skipped" if trusted_official_domain else "insufficient evidence")
     if ml_result:
         if ml_result["confidence"].startswith("high"):
             confidence_category = "high"
@@ -182,7 +182,7 @@ async def scan_url(
         ml_model=ml_result["model_name"] if ml_result else None,
         ml_model_version=ml_result["model_version"] if ml_result else None,
         operating_mode="offline" if False else "online",
-        network_status="degraded" if unavailable and ml_result is not None else ("online" if ml_result else "ml_unavailable"),
+        network_status="degraded" if unavailable and ml_result is not None else ("online" if trusted_official_domain or ml_result else "ml_unavailable"),
         degraded=bool(unavailable),
         scan_duration_ms=duration_ms,
         unavailable_signals=unavailable,
