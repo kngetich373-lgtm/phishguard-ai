@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Scan, Verdict, ApiKey, User
 from app.schemas import ReportSummary, ScanResult, ApiKeyOut
-from app.auth import get_current_user
+from app.auth import get_current_user, has_team_admin_role
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -121,6 +121,8 @@ async def create_api_key(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.team_id and not has_team_admin_role(current_user):
+        raise HTTPException(status_code=403, detail="Only team administrators can manage API keys")
     raw_key = f"pg_live_{secrets.token_hex(20)}"
     key = ApiKey(
         key=hashlib.sha256(raw_key.encode()).hexdigest(),
