@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Users, UserPlus, UserMinus } from "lucide-react";
-import { fetchMyTeam, inviteMember, removeTeamMember } from "../api/client";
+import { fetchMyTeam, inviteMember, removeTeamMember, updateTeamMemberRole } from "../api/client";
 import { Card, Button } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 
@@ -34,6 +34,19 @@ export default function Team() {
       setError(err.response?.data?.detail || "Couldn't send that invitation.");
     } finally {
       setInviting(false);
+    }
+  };
+
+  const handleRoleChange = async (member, role) => {
+    setError("");
+    setNotice("");
+    try {
+      await updateTeamMemberRole(member.id, role);
+      setNotice(`${member.email} is now ${role}. They must sign in again.`);
+      load();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Could not update that role.");
+      load();
     }
   };
 
@@ -79,8 +92,14 @@ export default function Team() {
                   </div>
                   <div className="flex items-center gap-2">
                     {!member.is_email_verified && <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">INVITED</span>}
-                    {member.is_admin && <span className="text-[11px] font-semibold text-brand bg-brand/[0.08] px-2 py-0.5 rounded-full">ADMIN</span>}
-                    {user?.is_admin && member.id !== user.id && (
+                    <span className="text-[11px] font-semibold text-ink/55 bg-ink/[0.05] px-2 py-0.5 rounded-full">{(member.team_role || (member.is_admin ? "owner" : "analyst")).toUpperCase()}</span>
+                    {(user?.team_role === "owner" || user?.team_role === "admin") && member.id !== user.id && member.team_role !== "owner" && (
+                      <select aria-label={`Role for ${member.email}`} value={member.team_role || "analyst"} onChange={(e) => handleRoleChange(member, e.target.value)} className="border border-line rounded-md px-2 py-1 text-xs bg-white">
+                        {user?.team_role === "owner" && <option value="admin">Admin</option>}
+                        <option value="analyst">Analyst</option><option value="viewer">Viewer</option>
+                      </select>
+                    )}
+                    {(user?.team_role === "owner" || user?.team_role === "admin") && member.id !== user.id && member.team_role !== "owner" && (
                       <button type="button" onClick={() => handleRemove(member)} className="text-ink/45 hover:text-red-600" aria-label={`Remove ${member.email}`}>
                         <UserMinus className="w-4 h-4" />
                       </button>
