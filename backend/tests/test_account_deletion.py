@@ -5,6 +5,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database import Base
+from app.schemas import AccountDeletionRequest
+from pydantic import ValidationError
 from app.models import (
     Alert, ApiKey, OneTimeToken, RefreshToken, RevokedAccessToken,
     Scan, ScanType, Team, User, Verdict,
