@@ -105,6 +105,33 @@ class GoogleWebRiskTests(unittest.TestCase):
         self.assertEqual(result.status, "unavailable")
         self.assertEqual(result.error_code, "expired_match")
 
+    def test_confirmed_match_cache_is_bounded_by_provider_expiry(self):
+        response = FakeResponse({"threat": {
+            "threatTypes": ["MALWARE"],
+            "expireTime": "2099-01-01T00:00:00Z",
+        }})
+        with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
+            provider, "urlopen", return_value=response
+        ) as request:
+            first = provider.check_url_reputation("https://example.com/malware")
+            second = provider.check_url_reputation("https://example.com/malware")
+        self.assertEqual(first.status, "match")
+        self.assertEqual(second.status, "match")
+        self.assertTrue(second.cache_hit)
+        request.assert_called_once()
+
+    def test_expired_provider_match_is_not_used(self):
+        response = FakeResponse({"threat": {
+            "threatTypes": ["MALWARE"],
+            "expireTime": "2000-01-01T00:00:00Z",
+        }})
+        with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
+            provider, "urlopen", return_value=response
+        ):
+            result = provider.check_url_reputation("https://example.com/expired")
+        self.assertEqual(result.status, "unavailable")
+        self.assertEqual(result.error_code, "expired_match")
+
     def test_provider_timeout_is_unavailable_not_clean(self):
         with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
             provider, "urlopen", side_effect=TimeoutError()
