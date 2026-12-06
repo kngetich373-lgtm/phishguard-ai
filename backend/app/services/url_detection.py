@@ -122,6 +122,7 @@ URL_SHORTENERS = {
 BRAND_DOMAINS = {
     # payments & big tech
     "paypal.com", "apple.com", "amazon.com", "microsoft.com", "google.com",
+    "chatgpt.com", "openai.com",
     "netflix.com", "facebook.com", "instagram.com", "linkedin.com",
     "venmo.com", "cashapp.com", "zellepay.com",
     # banks
@@ -249,6 +250,34 @@ def _is_ip_address(host: str) -> bool:
         ipaddress.ip_address(host)
         return True
     except ValueError:
+        return False
+
+
+def is_trusted_official_domain(raw_url: str) -> bool:
+    """Return True only when the URL belongs to an explicitly trusted official domain.
+
+    Matching is against the parsed registrable domain, never a substring. This
+    prevents lookalikes such as paypal.com.attacker.example from being trusted.
+    """
+    value = raw_url.strip()
+    if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", value):
+        value = "https://" + value
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+            return False
+        if parsed.username or parsed.password:
+            return False
+        if parsed.port not in {None, 80, 443}:
+            return False
+        host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")
+        extracted = tldextract.extract(host)
+        registered_domain = (
+            f"{extracted.domain}.{extracted.suffix}".lower()
+            if extracted.suffix else ""
+        )
+        return registered_domain in BRAND_DOMAINS
+    except (ValueError, UnicodeError):
         return False
 
 
@@ -437,6 +466,13 @@ def _collect_risk_factors(raw_url: str, check_live_signals: bool = True) -> list
     ext = tldextract.extract(url)
     registered_domain = f"{ext.domain}.{ext.suffix}" if ext.suffix else ext.domain
 
+    # Verified official registrable domains should not be penalized by generic
+    # lexical/age heuristics or the bundled model. Brand lookalikes do not match
+    # this exact registrable-domain check. Threat-intelligence hits can still be
+    # layered in later when backed by a confirmed malicious indicator.
+    if is_trusted_official_domain(url):
+        return []
+
     # 1. IP address as host
     if host and _is_ip_address(host):
         factors.append(RiskFactor(30, "Uses a raw IP address instead of a domain name"))
@@ -619,7 +655,7 @@ def _collect_risk_factors(raw_url: str, check_live_signals: bool = True) -> list
 def score_url(raw_url: str, check_domain_age: bool = True) -> tuple[float, list[str]]:
     """
     Legacy API. Returns (risk_score 0-100, reasons[]).
-    0-29 = safe, 30-64 = suspicious, 65-100 = malicious (see classify_score).
+    0 = safe; any score above 0 is at least suspicious (see classify_score).
 
     check_domain_age: if True (default), performs live lookups (WHOIS,
     Certificate Transparency, DNS resolution, redirect-chain following) to
@@ -638,13 +674,13 @@ def score_url(raw_url: str, check_domain_age: bool = True) -> tuple[float, list[
 
 
 def classify_score(score: float) -> str:
+    if score <= 0:
+        return "safe"
     if score >= 85:
         return "very_malicious"
     if score >= 65:
         return "malicious"
-    if score >= 30:
-        return "suspicious"
-    return "safe"
+    return "suspicious"
 
 
 def generate_report(raw_url: str, check_live_signals: bool = True) -> dict:
@@ -730,7 +766,7 @@ def generate_report_with_reputation(raw_url: str, reputation_factor: dict | None
     from reputation_search.reputation_to_risk_factor(). Pass None to skip.
     """
     report = generate_report(raw_url, check_live_signals=check_live_signals)
-    if not reputation_factor:
+    if is_trusted_official_domain(raw_url) or not reputation_factor:
         return report
 
     points = reputation_factor["points"]
