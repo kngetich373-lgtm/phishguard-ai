@@ -15,7 +15,9 @@ if [[ -n "${DATABASE_URL:-}" && "$RESTORE_DATABASE_URL" == "$DATABASE_URL" ]]; t
 fi
 [[ -f "$BACKUP_FILE" ]] || { echo "Backup file not found" >&2; exit 2; }
 [[ -f "$BACKUP_FILE.sha256" ]] || { echo "Backup checksum file is required" >&2; exit 2; }
-sha256sum --check "$BACKUP_FILE.sha256"
+backup_dir="$(cd "$(dirname "$BACKUP_FILE")" && pwd)"
+backup_name="$(basename "$BACKUP_FILE")"
+(cd "$backup_dir" && sha256sum --check "$backup_name.sha256")
 
 restore_args=(--no-owner --no-acl --exit-on-error --clean --if-exists --dbname="$RESTORE_DATABASE_URL")
 if [[ "$BACKUP_FILE" == *.age ]]; then
