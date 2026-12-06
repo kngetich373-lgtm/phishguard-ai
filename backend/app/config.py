@@ -80,6 +80,15 @@ class Settings(BaseSettings):
         self.environment = self.environment.strip().lower()
         self.log_level = self.log_level.strip().upper()
         self.secret_key = self.secret_key.strip()
+        self.forwarded_allow_ips = self.forwarded_allow_ips.strip()
+        trusted_proxies = [item.strip() for item in self.forwarded_allow_ips.split(",") if item.strip()]
+        if not trusted_proxies:
+            raise ValueError("FORWARDED_ALLOW_IPS must contain at least one trusted proxy IP or CIDR")
+        for proxy in trusted_proxies:
+            try:
+                ipaddress.ip_network(proxy, strict=False)
+            except ValueError:
+                raise ValueError("FORWARDED_ALLOW_IPS must contain only explicit IP addresses or CIDR ranges") from None
 
         if not self.secret_key:
             raise ValueError("SECRET_KEY is required; generate a random secret of at least 32 characters")
