@@ -10,7 +10,7 @@ from app.schemas import EmailScanRequest, ScanResult
 from app.services.email_detection import score_email
 from app.services.scoring import classify
 from app.services.websocket_manager import manager
-from app.auth import get_scan_user
+from app.auth import get_scan_user, require_scan_permission
 from app.models import User
 
 router = APIRouter(prefix="/api/scan/email", tags=["email-scanner"])
@@ -24,6 +24,7 @@ async def scan_email(
     current_user: User | None = Depends(get_scan_user),
 ):
     """Score a raw subject/body/sender - paste-in mode, or fed by the Gmail sync below."""
+    require_scan_permission(current_user)
     score, reasons = score_email(payload.subject, payload.body, payload.sender)
     verdict = classify(score)
 
