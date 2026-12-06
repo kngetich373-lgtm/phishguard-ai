@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   ShieldCheck, Link2, MessageSquareWarning, Mail, Bell,
-  LayoutDashboard, FileBarChart, Users, KeyRound, LogOut,
+  LayoutDashboard, FileBarChart, Users, KeyRound, LogOut, ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -17,6 +17,7 @@ const NAV = [
     { to: "/team", label: "Team", icon: Users },
     { to: "/api-access", label: "API Access", icon: KeyRound },
     { to: "/reports", label: "Reporting Suite", icon: FileBarChart },
+    { to: "/privacy", label: "Privacy & Data", icon: ShieldCheck },
   ]},
 ];
 
