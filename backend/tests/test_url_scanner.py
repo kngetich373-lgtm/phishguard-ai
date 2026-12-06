@@ -47,6 +47,7 @@ class UrlScannerTests(unittest.TestCase):
 
     def test_safe_verdict_requires_exactly_zero_risk(self):
         self.assertEqual(classify(0), "safe")
+        self.assertEqual(classify(-1), "suspicious")
         self.assertEqual(classify(0.1), "suspicious")
         self.assertEqual(classify(29), "suspicious")
         self.assertEqual(classify(30), "suspicious")
