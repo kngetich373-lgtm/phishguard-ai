@@ -90,6 +90,44 @@ class SecurityTests(unittest.TestCase):
             401,
         )
 
+    def test_access_tokens_require_exp_sub_and_integer_version_claims(self):
+        _, user = self.register()
+        user_id = user["user"]["id"]
+        invalid_claims = (
+            {"sub": user_id, "ver": 0},
+            {"sub": user_id, "exp": int(time.time()) + 300},
+            {"sub": user_id, "exp": int(time.time()) + 300, "ver": "0"},
+            {"sub": 123, "exp": int(time.time()) + 300, "ver": 0},
+            {"sub": user_id, "exp": int(time.time()) + 300, "ver": -1},
+        )
+        for claims in invalid_claims:
+            with self.subTest(claims=claims):
+                token = jwt.encode(
+                    claims,
+                    settings.secret_key,
+                    algorithm=settings.algorithm,
+                )
+                response = self.client.get(
+                    "/api/auth/me",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                self.assertEqual(response.status_code, 401, response.text)
+
+        valid_token = jwt.encode(
+            {
+                "sub": user_id,
+                "exp": int(time.time()) + 300,
+                "ver": user["user"].get("token_version", 0),
+            },
+            settings.secret_key,
+            algorithm=settings.algorithm,
+        )
+        valid_response = self.client.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {valid_token}"},
+        )
+        self.assertEqual(valid_response.status_code, 200, valid_response.text)
+
     def test_registration_enforces_password_length_and_bcrypt_byte_limit(self):
         from pydantic import ValidationError
         from app.schemas import UserCreate
