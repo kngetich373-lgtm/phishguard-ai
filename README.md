@@ -221,5 +221,31 @@ network gives the frontend a fixed private IP, and Uvicorn trusts forwarded
 client-IP headers only from that proxy. If the default `172.30.0.0/24` subnet
 conflicts with your network, change `APP_NETWORK_SUBNET` and
 `FRONTEND_CONTAINER_IP` together in `.env`. Do not expose the backend,
-PostgreSQL, or Redis ports publicly. Configure automated encrypted database
-backups and test restoration before accepting production data.
+PostgreSQL, or Redis ports publicly. Configure automated encrypted database backups and test restoration before accepting production data.
+
+
+### PostgreSQL backup and restore drill
+
+The backend includes a backup script that uses PostgreSQL custom-format dumps, restrictive file permissions, SHA-256 checksums, age encryption, and configurable local retention. By default it refuses to create an unencrypted backup.
+
+```bash
+cd backend
+export DATABASE_URL='postgresql+asyncpg://USER:PASSWORD@HOST:5432/DATABASE'
+export BACKUP_DIR='/secure-backup-volume/phishguard'
+export AGE_RECIPIENT='age1...'  # public recipient key; keep the private identity offline
+bash scripts/backup_postgres.sh
+```
+
+Schedule this command using a trusted host scheduler and copy encrypted backups to a separate failure domain (for example, a separate cloud account/region with object-lock/versioning). Keep the age private identity outside the application host. Set `BACKUP_RETENTION_DAYS` (1–3650) according to your policy. The script sets restrictive permissions but does not itself provision offsite storage, object lock, or key management.
+
+Restore only to a dedicated recovery database, never directly over the live production database:
+
+```bash
+export RESTORE_DATABASE_URL='postgresql://RECOVERY_USER:PASSWORD@RECOVERY_HOST:5432/RECOVERY_DATABASE'
+export AGE_IDENTITY='/secure/offline/path/age-identity.txt'
+export CONFIRM_RESTORE=YES
+bash scripts/restore_postgres.sh /secure-backup-volume/phishguard/phishguard-YYYYMMDDTHHMMSSZ.dump.age
+```
+
+The restore command verifies the checksum and requires explicit confirmation. It uses `pg_restore --clean --if-exists`, so the selected recovery database is destructively replaced. After restoration, run migrations, application smoke tests, account/login checks, scanner regression tests, and a data-integrity review before promoting the recovered environment. Record achieved recovery-point and recovery-time objectives from recurring drills.
+
