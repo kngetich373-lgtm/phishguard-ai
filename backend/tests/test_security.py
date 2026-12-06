@@ -341,34 +341,61 @@ class SecurityTests(unittest.TestCase):
             json={"code": totp_code(secret, int(time.time()) - 600)},
         )
         self.assertEqual(rejected.status_code, 400)
-        code = totp_code(secret)
-        enabled = self.client.post(
-            "/api/auth/mfa/enable",
-            headers=auth,
-            json={"code": code},
-        )
+
+        base_time = int(time.time())
+        enable_code = totp_code(secret, base_time)
+        with patch("app.services.mfa.time.time", return_value=base_time):
+            enabled = self.client.post(
+                "/api/auth/mfa/enable",
+                headers=auth,
+                json={"code": enable_code},
+            )
         self.assertEqual(enabled.status_code, 200, enabled.text)
+        self.assertIn("sign in again", enabled.json()["message"])
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/refresh",
+                json={"refresh_token": user["refresh_token"]},
+            ).status_code,
+            401,
+        )
 
         no_code = self.client.post(
             "/api/auth/login",
             json={"email": email, "password": "a-strong-test-password"},
         )
         self.assertEqual(no_code.status_code, 401)
-        login = self.client.post(
-            "/api/auth/login",
-            json={
-                "email": email,
-                "password": "a-strong-test-password",
-                "mfa_code": totp_code(secret),
-            },
-        )
+
+        login_code = totp_code(secret, base_time + 30)
+        with patch("app.services.mfa.time.time", return_value=base_time + 30):
+            login = self.client.post(
+                "/api/auth/login",
+                json={
+                    "email": email,
+                    "password": "a-strong-test-password",
+                    "mfa_code": login_code,
+                },
+            )
         self.assertEqual(login.status_code, 200, login.text)
 
-        disabled = self.client.post(
-            "/api/auth/mfa/disable",
-            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
-            json={"code": totp_code(secret)},
-        )
+        with patch("app.services.mfa.time.time", return_value=base_time + 30):
+            replay = self.client.post(
+                "/api/auth/login",
+                json={
+                    "email": email,
+                    "password": "a-strong-test-password",
+                    "mfa_code": login_code,
+                },
+            )
+        self.assertEqual(replay.status_code, 401)
+
+        disable_code = totp_code(secret, base_time + 60)
+        with patch("app.services.mfa.time.time", return_value=base_time + 60):
+            disabled = self.client.post(
+                "/api/auth/mfa/disable",
+                headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+                json={"code": disable_code},
+            )
         self.assertEqual(disabled.status_code, 200, disabled.text)
         self.assertEqual(
             self.client.post(
