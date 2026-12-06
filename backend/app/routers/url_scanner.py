@@ -12,7 +12,7 @@ from app.auth import get_scan_user, require_scan_permission
 from app.database import get_db
 from app.models import User, Scan, Alert, ScanType, Verdict
 from app.schemas import URLScanRequest, ScanResult
-from app.services.url_detection import generate_report_with_reputation
+from app.services.url_detection import generate_report_with_reputation, is_trusted_official_domain
 from app.services.websocket_manager import manager
 from app.ml.ml_model import predict_url, ml_to_risk_factor
 
@@ -79,9 +79,11 @@ async def scan_url(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     risk_factor = None
     ml_result = None
+    trusted_official_domain = is_trusted_official_domain(normalized_url)
     try:
-        ml_result = predict_url(normalized_url, check_live_signals=True)
-        risk_factor = ml_to_risk_factor(ml_result)
+        if not trusted_official_domain:
+            ml_result = predict_url(normalized_url, check_live_signals=True)
+            risk_factor = ml_to_risk_factor(ml_result)
     except Exception as exc:
         # ML is an enhancement, not a dependency - never let it take down
         # a scan the heuristic engine could've handled on its own.
@@ -126,7 +128,7 @@ async def scan_url(
         })
 
     unavailable = []
-    if ml_result is None:
+    if ml_result is None and not trusted_official_domain:
         unavailable.append("ml_model")
     if ml_result is not None:
         feats = ml_result.get("features_used", {})
