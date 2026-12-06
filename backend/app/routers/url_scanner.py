@@ -7,6 +7,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.auth import get_scan_user
 from app.database import get_db
@@ -73,20 +74,36 @@ async def scan_url(
 ):
     started = time.monotonic()
     try:
-        normalized_url = normalize_and_validate_url(payload.url)
+        # URL validation performs DNS resolution. Keep blocking socket work
+        # out of the event loop so one slow resolver cannot stall other API
+        # requests handled by this worker.
+        normalized_url = await run_in_threadpool(
+            normalize_and_validate_url, payload.url
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     risk_factor = None
     ml_result = None
     try:
-        ml_result = predict_url(normalized_url, check_live_signals=True)
+        # Feature extraction may perform DNS, WHOIS and TLS lookups. The model
+        # remains optional, but its network work must not block the event loop.
+        ml_result = await run_in_threadpool(
+            predict_url, normalized_url, check_live_signals=True
+        )
         risk_factor = ml_to_risk_factor(ml_result)
     except Exception as exc:
         # ML is an enhancement, not a dependency - never let it take down
         # a scan the heuristic engine could've handled on its own.
         logger.warning("ML scoring failed; falling back to heuristics only", extra={"error_type": type(exc).__name__})
 
-    report = generate_report_with_reputation(normalized_url, risk_factor, check_live_signals=True)
+    # Heuristic scoring performs WHOIS, DNS, certificate-transparency and
+    # redirect-chain lookups. Run it in the worker threadpool as well.
+    report = await run_in_threadpool(
+        generate_report_with_reputation,
+        normalized_url,
+        risk_factor,
+        check_live_signals=True,
+    )
 
     score = report["risk_percentage"]
     verdict = report["verdict"]
