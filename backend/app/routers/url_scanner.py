@@ -43,6 +43,20 @@ def normalize_and_validate_url(raw_url: str) -> str:
     if port not in {None, 80, 443}:
         raise ValueError("Only standard HTTP and HTTPS ports are allowed")
     host = parsed.hostname.lower()
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        hostname = host.rstrip(".")
+        labels = hostname.split(".")
+        if (
+            len(hostname) > 253
+            or not labels
+            or any(
+                not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in labels
+            )
+        ):
+            raise ValueError("URL contains an invalid hostname")
     if host in {"localhost"} or host.endswith(".localhost"):
         raise ValueError("Local and loopback hosts are not allowed")
     try:
