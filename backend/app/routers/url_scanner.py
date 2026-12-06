@@ -161,7 +161,7 @@ async def scan_url(
 
     unavailable = []
     if safe_browsing_result.status == "unavailable":
-        unavailable.append("google_safe_browsing")
+        unavailable.append("google_web_risk")
     if ml_result is None and not trusted_official_domain:
         unavailable.append("ml_model")
     if ml_result is not None:
