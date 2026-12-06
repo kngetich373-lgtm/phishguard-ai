@@ -34,6 +34,12 @@ class UrlScannerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_and_validate_url("file:///etc/passwd")
 
+    def test_rejects_malformed_comma_separated_hostname(self):
+        with self.assertRaises(ValueError):
+            normalize_and_validate_url("https://paypal.com,google.com")
+        from app.services.url_detection import is_trusted_official_domain
+        self.assertFalse(is_trusted_official_domain("https://paypal.com,google.com"))
+
     def test_rejects_unsupported_and_invalid_ports(self):
         with self.assertRaises(ValueError):
             normalize_and_validate_url("javascript://alert(1)")
