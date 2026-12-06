@@ -127,3 +127,18 @@ async def get_scan_user(
     if token:
         return await _resolve_access_token(token, db)
     return None
+
+
+
+def require_scan_permission(user: User | None) -> None:
+    """Reject read-only team members from creating scans."""
+    if user is not None and user.team_id and user.team_role == "viewer":
+        raise HTTPException(status_code=403, detail="Viewer role is read-only")
+
+
+def has_team_admin_role(user: User) -> bool:
+    """Compatibility-aware team admin check; permissions are team-scoped."""
+    return user.team_id is not None and (
+        user.team_role in {"owner", "admin"}
+        or (user.team_role is None and user.is_admin)
+    )
