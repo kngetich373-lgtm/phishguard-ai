@@ -35,6 +35,13 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - .env
     environment:
@@ -69,11 +76,18 @@ services:
       args:
         VITE_API_BASE_URL: /api
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     networks:
       phishguard:
         ipv4_address: ${FRONTEND_PROXY_IP:-172.30.0.10}
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      - "${HTTP_PORT:-8080}:8080"
     depends_on:
       backend:
         condition: service_healthy

@@ -32,6 +32,7 @@ class Verdict(str, enum.Enum):
     SAFE = "safe"
     SUSPICIOUS = "suspicious"
     MALICIOUS = "malicious"
+    VERY_MALICIOUS = "very_malicious"
 
 
 class Team(Base):
@@ -52,11 +53,13 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String, nullable=False)
     full_name: Mapped[str] = mapped_column(String, default="")
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    team_role: Mapped[str | None] = mapped_column(String(16), nullable=True, default=None)
     is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     failed_login_attempts: Mapped[int] = mapped_column(default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     token_version: Mapped[int] = mapped_column(default=0, nullable=False)
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    mfa_last_counter: Mapped[int | None] = mapped_column(nullable=True)
     mfa_secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
@@ -138,6 +141,7 @@ class Scan(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), nullable=True, index=True)
     owner: Mapped["User | None"] = relationship(back_populates="scans")
 
 

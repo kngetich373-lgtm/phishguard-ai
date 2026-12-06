@@ -26,6 +26,16 @@ from app.services.mfa import totp_code
 
 
 class SecurityTests(unittest.TestCase):
+    def setUp(self):
+        # Keep the shared in-memory middleware rate-limit bucket isolated
+        # between tests; production limits remain unchanged.
+        middleware = app.middleware_stack
+        while middleware is not None:
+            if isinstance(middleware, SimpleRateLimitMiddleware):
+                middleware.requests.clear()
+                break
+            middleware = getattr(middleware, "app", None)
+
     @classmethod
     def setUpClass(cls):
         cls.client_context = TestClient(app)
@@ -55,6 +65,28 @@ class SecurityTests(unittest.TestCase):
             json={"message": message},
             headers={"Authorization": f"Bearer {token}"} if token else {},
         )
+
+    def invite_and_accept(self, owner_auth, full_name="Invited Member"):
+        sent = {}
+
+        async def capture_email(_recipient, _subject, body):
+            sent["token"] = body.split("token=", 1)[1].split()[0]
+
+        email = f"{secrets.token_hex(6)}@example.com"
+        with patch("app.routers.team.deliver_account_email", capture_email):
+            invitation = self.client.post(
+                "/api/team/invite",
+                headers=owner_auth,
+                json={"email": email, "full_name": full_name},
+            )
+        self.assertEqual(invitation.status_code, 200, invitation.text)
+        self.assertNotIn("access_token", invitation.json())
+        accepted = self.client.post(
+            "/api/team/invite/accept",
+            json={"token": sent["token"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        return invitation.json(), accepted.json()
 
     def test_auth_required_expired_token_rejected_and_security_headers_present(self):
         self.assertEqual(self.client.get("/api/reports/history").status_code, 401)
@@ -89,6 +121,54 @@ class SecurityTests(unittest.TestCase):
             ).status_code,
             401,
         )
+
+    def test_access_tokens_require_exp_sub_and_integer_version_claims(self):
+        _, user = self.register()
+        user_id = user["user"]["id"]
+        invalid_claims = (
+            {"sub": user_id, "ver": 0},
+            {"sub": user_id, "exp": int(time.time()) + 300},
+            {"sub": user_id, "exp": int(time.time()) + 300, "ver": "0"},
+            {"sub": 123, "exp": int(time.time()) + 300, "ver": 0},
+            {"sub": user_id, "exp": int(time.time()) + 300, "ver": -1},
+        )
+        for claims in invalid_claims:
+            with self.subTest(claims=claims):
+                token = jwt.encode(
+                    claims,
+                    settings.secret_key,
+                    algorithm=settings.algorithm,
+                )
+                response = self.client.get(
+                    "/api/auth/me",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                self.assertEqual(response.status_code, 401, response.text)
+
+        valid_token = jwt.encode(
+            {
+                "sub": user_id,
+                "exp": int(time.time()) + 300,
+                "ver": user["user"].get("token_version", 0),
+            },
+            settings.secret_key,
+            algorithm=settings.algorithm,
+        )
+        valid_response = self.client.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {valid_token}"},
+        )
+        self.assertEqual(valid_response.status_code, 200, valid_response.text)
+
+    def test_registration_enforces_password_length_and_bcrypt_byte_limit(self):
+        from pydantic import ValidationError
+        from app.schemas import UserCreate
+
+        valid_email = f"{secrets.token_hex(6)}@example.com"
+        invalid_passwords = ("short-pass", "é" * 37, "x" * 257)
+        for password in invalid_passwords:
+            with self.subTest(password_length=len(password)), self.assertRaises(ValidationError):
+                UserCreate.model_validate({"email": valid_email, "password": password})
 
     def test_login_accepts_json_and_oauth_form(self):
         email, _ = self.register()
@@ -163,7 +243,7 @@ class SecurityTests(unittest.TestCase):
         sent = {}
 
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = re.search(r"token=([^\s]+)", body).group(1)
+            sent["token"] = body.split("token=", 1)[1].split()[0]
 
         with patch("app.routers.auth.deliver_account_email", capture_email):
             requested = self.client.post(
@@ -202,15 +282,23 @@ class SecurityTests(unittest.TestCase):
 
     def test_email_verification_is_single_use_when_required(self):
         sent = {}
+        from app.services.auth_sessions import create_one_time_token as create_token
+
+        async def capture_token(db, user, purpose):
+            token = await create_token(db, user, purpose)
+            sent["token"] = token
+            return token
 
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = re.search(r"token=([^\s]+)", body).group(1)
+            sent["body"] = body
 
         with (
             patch("app.routers.auth.settings.email_verification_required", True),
+            patch("app.routers.auth.create_one_time_token", capture_token),
             patch("app.routers.auth.deliver_account_email", capture_email),
         ):
             email, registration = self.register()
+            self.assertIn(sent["token"], sent["body"])
             blocked = self.client.post(
                 "/api/auth/login",
                 json={"email": email, "password": "a-strong-test-password"},
@@ -247,6 +335,62 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(locked.status_code, 423)
 
+    def test_sms_and_email_scan_inputs_have_strict_size_and_content_limits(self):
+        self.assertEqual(self.client.post("/api/scan/sms", json={"message": "x" * 10_001}).status_code, 422)
+        self.assertEqual(self.client.post("/api/scan/sms", json={"message": "   "}).status_code, 422)
+        self.assertEqual(self.client.post("/api/scan/email", json={"body": "x" * 20_001}).status_code, 422)
+        self.assertEqual(self.client.post("/api/scan/email", json={"body": "  "}).status_code, 422)
+        self.assertEqual(self.client.post("/api/scan/sms", json={"message": "hello\x00world"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/scan/email", json={"body": "hello", "sender": "x" * 321}).status_code, 422)
+
+    def test_email_verification_required_blocks_session_until_token_is_consumed(self):
+        sent = {}
+
+        from app.services.auth_sessions import create_one_time_token as create_token
+
+        async def capture_token(db, user, purpose):
+            token = await create_token(db, user, purpose)
+            sent["token"] = token
+            return token
+
+        async def capture_email(_recipient, _subject, body):
+            sent["body"] = body
+
+        email = f"{secrets.token_hex(6)}@example.com"
+        with (
+            patch("app.routers.auth.settings.email_verification_required", True),
+            patch("app.routers.auth.create_one_time_token", capture_token),
+            patch("app.routers.auth.deliver_account_email", capture_email),
+        ):
+            registered = self.client.post(
+                "/api/auth/register",
+                json={
+                    "email": email,
+                    "password": "a-strong-test-password",
+                    "full_name": "Unverified User",
+                },
+            )
+            self.assertEqual(registered.status_code, 201, registered.text)
+            self.assertFalse(registered.json()["user"]["is_email_verified"])
+            self.assertIn(sent["token"], sent["body"])
+            auth = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+            self.assertEqual(self.client.get("/api/auth/me", headers=auth).status_code, 403)
+
+            confirmed = self.client.post(
+                "/api/auth/email-verification/confirm",
+                json={"token": sent["token"]},
+            )
+            self.assertEqual(confirmed.status_code, 200, confirmed.text)
+            self.assertTrue(self.client.get("/api/auth/me", headers=auth).json()["is_email_verified"])
+
+    def test_gmail_oauth_is_not_advertised_as_available(self):
+        status = self.client.get("/api/scan/email/gmail/status")
+        self.assertEqual(status.status_code, 200, status.text)
+        self.assertFalse(status.json()["configured"])
+        self.assertFalse(status.json()["available"])
+        start = self.client.get("/api/scan/email/gmail/oauth/start")
+        self.assertEqual(start.status_code, 501)
+
     def test_mfa_setup_enable_login_and_disable(self):
         email, user = self.register()
         auth = {"Authorization": f"Bearer {user['access_token']}"}
@@ -261,34 +405,61 @@ class SecurityTests(unittest.TestCase):
             json={"code": totp_code(secret, int(time.time()) - 600)},
         )
         self.assertEqual(rejected.status_code, 400)
-        code = totp_code(secret)
-        enabled = self.client.post(
-            "/api/auth/mfa/enable",
-            headers=auth,
-            json={"code": code},
-        )
+
+        base_time = int(time.time())
+        enable_code = totp_code(secret, base_time)
+        with patch("app.services.mfa.time.time", return_value=base_time):
+            enabled = self.client.post(
+                "/api/auth/mfa/enable",
+                headers=auth,
+                json={"code": enable_code},
+            )
         self.assertEqual(enabled.status_code, 200, enabled.text)
+        self.assertIn("sign in again", enabled.json()["message"])
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/refresh",
+                json={"refresh_token": user["refresh_token"]},
+            ).status_code,
+            401,
+        )
 
         no_code = self.client.post(
             "/api/auth/login",
             json={"email": email, "password": "a-strong-test-password"},
         )
         self.assertEqual(no_code.status_code, 401)
-        login = self.client.post(
-            "/api/auth/login",
-            json={
-                "email": email,
-                "password": "a-strong-test-password",
-                "mfa_code": totp_code(secret),
-            },
-        )
+
+        login_code = totp_code(secret, base_time + 30)
+        with patch("app.services.mfa.time.time", return_value=base_time + 30):
+            login = self.client.post(
+                "/api/auth/login",
+                json={
+                    "email": email,
+                    "password": "a-strong-test-password",
+                    "mfa_code": login_code,
+                },
+            )
         self.assertEqual(login.status_code, 200, login.text)
 
-        disabled = self.client.post(
-            "/api/auth/mfa/disable",
-            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
-            json={"code": totp_code(secret)},
-        )
+        with patch("app.services.mfa.time.time", return_value=base_time + 30):
+            replay = self.client.post(
+                "/api/auth/login",
+                json={
+                    "email": email,
+                    "password": "a-strong-test-password",
+                    "mfa_code": login_code,
+                },
+            )
+        self.assertEqual(replay.status_code, 401)
+
+        disable_code = totp_code(secret, base_time + 60)
+        with patch("app.services.mfa.time.time", return_value=base_time + 60):
+            disabled = self.client.post(
+                "/api/auth/mfa/disable",
+                headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+                json={"code": disable_code},
+            )
         self.assertEqual(disabled.status_code, 200, disabled.text)
         self.assertEqual(
             self.client.post(
@@ -392,27 +563,225 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(denied.status_code, 404)
 
+    def test_scan_history_is_shared_within_team_but_isolated_between_teams(self):
+        _, team_owner = self.register(team_name="North Operations")
+        owner_auth = {"Authorization": f"Bearer {team_owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Team Member")
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
+
+        scan = self.client.post(
+            "/api/scan/sms",
+            headers=owner_auth,
+            json={"message": "Your parcel is ready for collection."},
+        )
+        self.assertEqual(scan.status_code, 200, scan.text)
+        scan_id = scan.json()["id"]
+
+        shared_history = self.client.get("/api/reports/history", headers=member_auth)
+        self.assertEqual(shared_history.status_code, 200, shared_history.text)
+        self.assertIn(scan_id, {item["id"] for item in shared_history.json()})
+
+        shared_summary = self.client.get("/api/reports/summary", headers=member_auth)
+        self.assertEqual(shared_summary.status_code, 200, shared_summary.text)
+        self.assertGreaterEqual(shared_summary.json()["total_scans"], 1)
+
+        _, unrelated_team = self.register(team_name="South Operations")
+        unrelated_auth = {"Authorization": f"Bearer {unrelated_team['access_token']}"}
+        unrelated_history = self.client.get("/api/reports/history", headers=unrelated_auth)
+        self.assertEqual(unrelated_history.status_code, 200, unrelated_history.text)
+        self.assertNotIn(scan_id, {item["id"] for item in unrelated_history.json()})
+
+    def test_team_admin_removal_revokes_member_access_and_refresh(self):
+        _, owner = self.register(team_name="Removal Team")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Member To Remove")
+        member_id = member["user"]["id"]
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
+
+        removed = self.client.delete(
+            f"/api/team/members/{member_id}",
+            headers=owner_auth,
+        )
+        self.assertEqual(removed.status_code, 204, removed.text)
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=member_auth).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/refresh",
+                json={"refresh_token": member["refresh_token"]},
+            ).status_code,
+            401,
+        )
+
+        _, another_team = self.register(team_name="Other Removal Team")
+        other_auth = {"Authorization": f"Bearer {another_team['access_token']}"}
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{owner['user']['id']}",
+                headers=other_auth,
+            ).status_code,
+            404,
+        )
+
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{owner['user']['id']}",
+                headers=owner_auth,
+            ).status_code,
+            400,
+        )
+
+    def test_team_member_cannot_remove_another_member(self):
+        _, owner = self.register(team_name="Member Permissions")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, first = self.invite_and_accept(owner_auth, "First Member")
+        _, second = self.invite_and_accept(owner_auth, "Second Member")
+        member_auth = {"Authorization": f"Bearer {first['access_token']}"}
+        denied = self.client.delete(
+            f"/api/team/members/{second['user']['id']}",
+            headers=member_auth,
+        )
+        self.assertEqual(denied.status_code, 403)
+
+    def test_team_invitation_is_email_verified_and_single_use(self):
+        _, owner = self.register(team_name="Invitation Security")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        sent = {}
+
+        async def capture_email(_recipient, _subject, body):
+            sent["token"] = body.split("token=", 1)[1].split()[0]
+
+        with patch("app.routers.team.deliver_account_email", capture_email):
+            invitation = self.client.post(
+                "/api/team/invite",
+                headers=owner_auth,
+                json={"email": f"{secrets.token_hex(6)}@example.com", "full_name": "New Member"},
+            )
+        self.assertEqual(invitation.status_code, 200, invitation.text)
+        self.assertNotIn("access_token", invitation.json())
+        self.assertNotIn("refresh_token", invitation.json())
+
+        accepted = self.client.post(
+            "/api/team/invite/accept",
+            json={"token": sent["token"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        self.assertTrue(accepted.json()["user"]["team_id"])
+        reused = self.client.post(
+            "/api/team/invite/accept",
+            json={"token": sent["token"], "password": "another-strong-password"},
+        )
+        self.assertEqual(reused.status_code, 400)
+
+    def test_team_roles_are_scoped_and_viewers_are_read_only(self):
+        _, owner = self.register(team_name="Role Isolation")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Read Only Member")
+        member_id = member["user"]["id"]
+        promoted = self.client.patch(
+            f"/api/team/members/{member_id}/role",
+            headers=owner_auth,
+            json={"role": "admin"},
+        )
+        self.assertEqual(promoted.status_code, 200, promoted.text)
+        admin_login = self.client.post(
+            "/api/auth/login",
+            json={"email": member["user"]["email"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(admin_login.status_code, 200, admin_login.text)
+        admin_auth = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+        created_key = self.client.post("/api/reports/api-keys", headers=admin_auth)
+        self.assertEqual(created_key.status_code, 200, created_key.text)
+
+        changed = self.client.patch(
+            f"/api/team/members/{member_id}/role",
+            headers=owner_auth,
+            json={"role": "viewer"},
+        )
+        self.assertEqual(changed.status_code, 200, changed.text)
+
+        member_login = self.client.post(
+            "/api/auth/login",
+            json={"email": member["user"]["email"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(member_login.status_code, 200, member_login.text)
+        viewer_auth = {"Authorization": f"Bearer {member_login.json()['access_token']}"}
+        self.assertEqual(self.client.get("/api/reports/history", headers=viewer_auth).status_code, 200)
+        self.assertEqual(
+            self.client.post("/api/scan/sms", headers=viewer_auth, json={"message": "hello"}).status_code,
+            403,
+        )
+        self.assertEqual(self.client.post("/api/reports/api-keys", headers=viewer_auth).status_code, 403)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/reports/api-keys/{created_key.json()['id']}",
+                headers=viewer_auth,
+            ).status_code,
+            403,
+        )
+        team = self.client.get("/api/team/me", headers=viewer_auth)
+        self.assertEqual(team.status_code, 200, team.text)
+        self.assertEqual(
+            next(m for m in team.json()["members"] if m["id"] == member_id)["team_role"],
+            "viewer",
+        )
+
+    def test_only_owner_can_grant_administrator_role(self):
+        _, owner = self.register(team_name="Role Hierarchy")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, first = self.invite_and_accept(owner_auth, "First Member")
+        _, second = self.invite_and_accept(owner_auth, "Second Member")
+        promote_first = self.client.patch(
+            f"/api/team/members/{first['user']['id']}/role",
+            headers=owner_auth,
+            json={"role": "admin"},
+        )
+        promote_second = self.client.patch(
+            f"/api/team/members/{second['user']['id']}/role",
+            headers=owner_auth,
+            json={"role": "admin"},
+        )
+        self.assertEqual(promote_first.status_code, 200, promote_first.text)
+        self.assertEqual(promote_second.status_code, 200, promote_second.text)
+
+        admin_login = self.client.post(
+            "/api/auth/login",
+            json={"email": first["user"]["email"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(admin_login.status_code, 200, admin_login.text)
+        admin_auth = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+        denied = self.client.patch(
+            f"/api/team/members/{second['user']['id']}/role",
+            headers=admin_auth,
+            json={"role": "analyst"},
+        )
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{second['user']['id']}",
+                headers=admin_auth,
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{first['user']['id']}",
+                headers=owner_auth,
+            ).status_code,
+            204,
+        )
+
     def test_team_invitation_requires_team_admin(self):
         _, owner = self.register(team_name="Red Team")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
-        invite = self.client.post(
-            "/api/team/invite",
-            headers=owner_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-                "full_name": "Member",
-            },
-        )
-        self.assertEqual(invite.status_code, 200, invite.text)
-        member_auth = {"Authorization": f"Bearer {invite.json()['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Member")
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
         denied = self.client.post(
             "/api/team/invite",
             headers=member_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-            },
+            json={"email": f"{secrets.token_hex(6)}@example.com"},
         )
         self.assertEqual(denied.status_code, 403)
 

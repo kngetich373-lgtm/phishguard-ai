@@ -49,16 +49,28 @@ async def _resolve_access_token(token: str, db: AsyncSession) -> User:
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(
+            token,
+            settings.secret_key,
+            algorithms=[settings.algorithm],
+            options={"require": ["exp", "sub", "ver"]},
+        )
         user_id = payload.get("sub")
-        if not user_id:
+        token_version = payload.get("ver")
+        if (
+            not isinstance(user_id, str)
+            or not user_id
+            or isinstance(token_version, bool)
+            or not isinstance(token_version, int)
+            or token_version < 0
+        ):
             raise credentials_exception
     except jwt.PyJWTError:
         raise credentials_exception
 
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
-    if user is None or payload.get("ver", 0) != user.token_version:
+    if user is None or token_version != user.token_version:
         raise credentials_exception
     if settings.email_verification_required and not user.is_email_verified:
         raise HTTPException(status_code=403, detail="Verify your email address to continue")
@@ -115,3 +127,18 @@ async def get_scan_user(
     if token:
         return await _resolve_access_token(token, db)
     return None
+
+
+
+def require_scan_permission(user: User | None) -> None:
+    """Reject read-only team members from creating scans."""
+    if user is not None and user.team_id and user.team_role == "viewer":
+        raise HTTPException(status_code=403, detail="Viewer role is read-only")
+
+
+def has_team_admin_role(user: User) -> bool:
+    """Compatibility-aware team admin check; permissions are team-scoped."""
+    return user.team_id is not None and (
+        user.team_role in {"owner", "admin"}
+        or (user.team_role is None and user.is_admin)
+    )

@@ -12,6 +12,10 @@ import Alerts from "./pages/Alerts";
 import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
 import Team from "./pages/Team";
+import AcceptTeamInvite from "./pages/AcceptTeamInvite";
+import VerifyEmail from "./pages/VerifyEmail";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import ApiAccess from "./pages/ApiAccess";
 
 function AppShell({ children }) {
@@ -28,6 +32,10 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/accept-team-invite" element={<AcceptTeamInvite />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route path="/" element={<AppShell><Landing /></AppShell>} />
       <Route path="/scan/url" element={<AppShell><UrlScanner /></AppShell>} />

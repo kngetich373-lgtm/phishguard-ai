@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Mail, Loader2, AlertTriangle, Info } from "lucide-react";
-import { scanEmail, gmailStatus } from "../api/client";
+import { scanEmail } from "../api/client";
 import { Card, Button, VerdictBadge } from "../components/ui";
 import RiskGauge from "../components/RiskGauge";
 
@@ -9,11 +9,6 @@ export default function EmailScanner() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [gmailConfigured, setGmailConfigured] = useState(false);
-
-  useEffect(() => {
-    gmailStatus().then((res) => setGmailConfigured(res.data.configured)).catch(() => {});
-  }, []);
 
   const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
@@ -44,9 +39,7 @@ export default function EmailScanner() {
       <div className="flex items-start gap-2 bg-brand/[0.05] border border-brand/15 rounded-lg px-4 py-3 mb-6">
         <Info className="w-4 h-4 text-brand mt-0.5 shrink-0" />
         <p className="text-[12.5px] text-ink/60 leading-relaxed">
-          {gmailConfigured
-            ? "Gmail sync is configured on this deployment — connect your inbox from Settings to auto-scan incoming mail."
-            : "Gmail auto-sync isn't configured on this deployment yet (needs Google OAuth credentials in the backend .env). Paste an email below to scan it manually — the same detection engine is used either way."}
+          "Gmail inbox connection is not available yet. You can still scan emails by pasting the sender, subject, and body below."
         </p>
       </div>
 

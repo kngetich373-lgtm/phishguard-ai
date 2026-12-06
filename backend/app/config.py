@@ -80,6 +80,7 @@ class Settings(BaseSettings):
         self.environment = self.environment.strip().lower()
         self.log_level = self.log_level.strip().upper()
         self.secret_key = self.secret_key.strip()
+        self.forwarded_allow_ips = self.forwarded_allow_ips.strip()
 
         if not self.secret_key:
             raise ValueError("SECRET_KEY is required; generate a random secret of at least 32 characters")

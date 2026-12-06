@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from app.auth import get_scan_user
+from app.auth import get_scan_user, require_scan_permission
 from app.database import get_db
 from app.models import User, Scan, Alert, ScanType, Verdict
 from app.schemas import URLScanRequest, ScanResult
@@ -72,6 +72,7 @@ async def scan_url(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(get_scan_user),
 ):
+    require_scan_permission(current_user)
     started = time.monotonic()
     try:
         # URL validation performs DNS resolution. Keep blocking socket work
@@ -116,6 +117,7 @@ async def scan_url(
         risk_score=score,
         reasons_json=json.dumps(reasons),
         owner_id=current_user.id if current_user else None,
+        team_id=current_user.team_id if current_user else None,
     )
     db.add(scan)
     await db.commit()
@@ -174,7 +176,7 @@ async def scan_url(
         else:
             confidence_text = ml_result["confidence"]
 
-    risk_category = "inconclusive" if not report["factors"] and ml_result is None else verdict
+    risk_category = verdict
     duration_ms = round((time.monotonic() - started) * 1000)
 
     return ScanResult(

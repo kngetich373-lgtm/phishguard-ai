@@ -1,14 +1,15 @@
 """Pydantic request/response schemas."""
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from typing import Literal
 
 
 # ---------- Auth ----------
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=12, max_length=256)
     full_name: str = Field(default="", max_length=120)
-    team_name: str | None = Field(default=None, max_length=100)
+    team_name: str | None = Field(default=None, min_length=1, max_length=120)
 
     @field_validator("password")
     @classmethod
@@ -18,16 +19,37 @@ class UserCreate(BaseModel):
         return value
 
 
+class TeamInviteRequest(BaseModel):
+    email: EmailStr
+    full_name: str = Field(default="", max_length=120)
+
+
+class TeamRoleUpdate(BaseModel):
+    role: Literal["admin", "analyst", "viewer"]
+
+
+class TeamInviteAcceptRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=512)
+    password: str = Field(min_length=12, max_length=256)
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        return value
+
+
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1, max_length=256)
     mfa_code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
     @field_validator("password")
     @classmethod
-    def validate_bcrypt_password_length(cls, value: str) -> str:
+    def password_fits_bcrypt(cls, value: str) -> str:
         if len(value.encode("utf-8")) > 72:
-            raise ValueError("Password must not exceed 72 UTF-8 bytes")
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
         return value
 
 
@@ -37,6 +59,8 @@ class UserOut(BaseModel):
     full_name: str
     is_admin: bool
     team_id: str | None
+    team_role: str | None = None
+    is_email_verified: bool = True
 
     class Config:
         from_attributes = True
@@ -59,13 +83,13 @@ class EmailRequest(BaseModel):
 
 class OneTimeTokenRequest(BaseModel):
     token: str = Field(min_length=32, max_length=512)
-    new_password: str | None = Field(default=None, min_length=12, max_length=128)
+    new_password: str | None = Field(default=None, min_length=12, max_length=256)
 
     @field_validator("new_password")
     @classmethod
-    def validate_bcrypt_password_length(cls, value: str | None) -> str | None:
+    def reset_password_fits_bcrypt(cls, value: str | None) -> str | None:
         if value is not None and len(value.encode("utf-8")) > 72:
-            raise ValueError("Password must not exceed 72 UTF-8 bytes")
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
         return value
 
 
@@ -89,13 +113,43 @@ class URLScanRequest(BaseModel):
 
 class SMSScanRequest(BaseModel):
     message: str = Field(min_length=1, max_length=10_000)
-    sender: str | None = Field(default=None, max_length=320)
+    sender: str | None = Field(default=None, max_length=256)
+
+    @field_validator("message")
+    @classmethod
+    def sms_message_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message must contain non-whitespace characters")
+        if "\x00" in value:
+            raise ValueError("Message cannot contain null bytes")
+        return value
+
+    @field_validator("sender")
+    @classmethod
+    def normalize_sms_sender(cls, value: str | None) -> str | None:
+        value = value.strip() if value else None
+        return value or None
 
 
 class EmailScanRequest(BaseModel):
     subject: str = Field(default="", max_length=998)
-    body: str = Field(max_length=100_000)
+    body: str = Field(min_length=1, max_length=20_000)
     sender: str | None = Field(default=None, max_length=320)
+
+    @field_validator("body")
+    @classmethod
+    def email_body_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Email body must contain non-whitespace characters")
+        if "\x00" in value:
+            raise ValueError("Email body cannot contain null bytes")
+        return value
+
+    @field_validator("sender")
+    @classmethod
+    def normalize_email_sender(cls, value: str | None) -> str | None:
+        value = value.strip() if value else None
+        return value or None
 
 
 class ScanResult(BaseModel):
@@ -144,6 +198,7 @@ class ReportSummary(BaseModel):
     safe_count: int
     suspicious_count: int
     malicious_count: int
+    very_malicious_count: int = 0
     scans_by_type: dict[str, int]
     recent_scans: list[ScanResult]
 
@@ -166,6 +221,8 @@ class TeamMemberOut(BaseModel):
     email: str
     full_name: str
     is_admin: bool
+    is_email_verified: bool = True
+    team_role: str | None = None
 
     class Config:
         from_attributes = True

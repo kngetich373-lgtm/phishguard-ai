@@ -85,7 +85,33 @@ async def rotate_refresh_token(db: AsyncSession, raw_token: str, user: User | No
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
     family_id = current.family_id
-    current.revoked_at = now
+
+    # Atomically claim the refresh token so concurrent refreshes cannot
+    # both issue successor tokens.
+    claimed = await db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.id == current.id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+        .values(revoked_at=now)
+    )
+    if claimed.rowcount != 1:
+        await db.rollback()
+        latest_result = await db.execute(
+            select(RefreshToken).where(RefreshToken.id == current.id)
+        )
+        latest = latest_result.scalar_one_or_none()
+        if latest is not None and latest.revoked_at is not None:
+            await db.execute(
+                update(RefreshToken)
+                .where(RefreshToken.family_id == latest.family_id)
+                .values(revoked_at=now)
+            )
+            await db.commit()
+            raise HTTPException(status_code=401, detail="Refresh token reuse detected")
+        raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
     access_token, _ = make_access_token(owner)
     next_refresh_token = secrets.token_urlsafe(48)
     db.add(
@@ -168,7 +194,7 @@ async def create_one_time_token(
     now = _utcnow_naive()
     if purpose == "password_reset":
         expires_at = now + timedelta(minutes=settings.password_reset_expire_minutes)
-    elif purpose == "email_verification":
+    elif purpose in {"email_verification", "team_invitation"}:
         expires_at = now + timedelta(hours=settings.email_verification_expire_hours)
     else:
         raise ValueError(f"Unsupported one-time token purpose: {purpose}")
@@ -204,7 +230,21 @@ async def consume_one_time_token(
         or token.expires_at <= now
     ):
         raise HTTPException(status_code=400, detail="Invalid or expired token")
-    token.consumed_at = now
+    # Atomically claim the one-time token to prevent concurrent reuse.
+    claimed = await db.execute(
+        update(OneTimeToken)
+        .where(
+            OneTimeToken.id == token.id,
+            OneTimeToken.purpose == purpose,
+            OneTimeToken.consumed_at.is_(None),
+            OneTimeToken.expires_at > now,
+        )
+        .values(consumed_at=now)
+    )
+    if claimed.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
+
     user_result = await db.execute(select(User).where(User.id == token.owner_id))
     user = user_result.scalar_one_or_none()
     if user is None:

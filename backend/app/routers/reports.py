@@ -3,13 +3,13 @@ import json
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models import Scan, Verdict, ApiKey, User
 from app.schemas import ReportSummary, ScanResult, ApiKeyOut
-from app.auth import get_current_user
+from app.auth import get_current_user, has_team_admin_role
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -19,7 +19,11 @@ async def summary(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    owner_filter = Scan.owner_id == current_user.id
+    owner_filter = (
+        or_(Scan.owner_id == current_user.id, Scan.team_id == current_user.team_id)
+        if current_user.team_id
+        else Scan.owner_id == current_user.id
+    )
     total = (await db.execute(select(func.count(Scan.id)).where(owner_filter))).scalar_one()
 
     counts = {}
@@ -57,6 +61,7 @@ async def summary(
         safe_count=counts.get("safe", 0),
         suspicious_count=counts.get("suspicious", 0),
         malicious_count=counts.get("malicious", 0),
+        very_malicious_count=counts.get("very_malicious", 0),
         scans_by_type=by_type,
         recent_scans=recent_scans,
     )
@@ -71,7 +76,11 @@ async def history(
     limit = min(max(limit, 1), 100)
     result = await db.execute(
         select(Scan)
-        .where(Scan.owner_id == current_user.id)
+        .where(
+            or_(Scan.owner_id == current_user.id, Scan.team_id == current_user.team_id)
+            if current_user.team_id
+            else Scan.owner_id == current_user.id
+        )
         .order_by(Scan.created_at.desc())
         .limit(limit)
     )
@@ -113,6 +122,8 @@ async def create_api_key(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.team_id and not has_team_admin_role(current_user):
+        raise HTTPException(status_code=403, detail="Only team administrators can manage API keys")
     raw_key = f"pg_live_{secrets.token_hex(20)}"
     key = ApiKey(
         key=hashlib.sha256(raw_key.encode()).hexdigest(),
@@ -139,6 +150,8 @@ async def revoke_api_key(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.team_id and not has_team_admin_role(current_user):
+        raise HTTPException(status_code=403, detail="Only team administrators can manage API keys")
     result = await db.execute(
         select(ApiKey).where(ApiKey.id == key_id, ApiKey.owner_id == current_user.id)
     )

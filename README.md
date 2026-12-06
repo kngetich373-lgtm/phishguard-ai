@@ -69,7 +69,7 @@ phishguard-ai/
 | Backend language | **Python 3.12** | Best ecosystem for text/NLP heuristics and for later swapping in a real ML model (scikit-learn / PyTorch) without a rewrite. |
 | Backend framework | **FastAPI** | Async by default (matters for the WebSocket alert feed), automatic OpenAPI docs at `/docs` for the "API Access" page, and Pydantic gives you request validation for free. |
 | Database | **SQLite by default, Postgres-ready** | SQLite needs zero setup for local dev/demo. Swapping to Postgres is a one-line `DATABASE_URL` change (SQLAlchemy async engine already supports both) — do this before real production traffic. |
-| Auth | **JWT (python-jose) + bcrypt (passlib)** | Stateless tokens scale horizontally; industry-standard password hashing. |
+| Auth | **JWT (PyJWT) + bcrypt (passlib)** | Stateless tokens scale horizontally; industry-standard password hashing. |
 | Frontend language | **JavaScript (React 18)** | Fastest path to a polished, componentized dashboard; huge ecosystem for charts (Recharts) and icons (lucide-react) used here. |
 | Frontend build tool | **Vite** | Near-instant dev server reloads, small production bundles. |
 | Styling | **Tailwind CSS** | Consistent design tokens (see `tailwind.config.js`) without hand-rolled CSS files scattered across 10+ pages. |
@@ -106,7 +106,7 @@ Backend runs at `http://localhost:8000`. Interactive API docs: `http://localhost
 **Frontend** (in a second terminal):
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 Frontend runs at `http://localhost:5173` and proxies `/api` calls to the backend automatically.
@@ -143,7 +143,7 @@ things are intentionally left as documented next steps rather than guessed at:
 3. **Gmail integration**: the OAuth flow is scaffolded but not wired to live credentials (that requires *your own* Google Cloud OAuth client — a security/consent-screen decision only you should make). See the detailed inline comment in `backend/app/routers/email_scanner.py`.
 4. **Multi-instance alerts**: the WebSocket manager is in-memory and works great for a single backend process. If you scale to multiple API workers/containers, back it with Redis pub/sub instead (noted in `websocket_manager.py`).
 5. **Threat-intel enrichment**: VirusTotal and Google Safe Browsing are not integrated; the scanners currently use heuristics.
-6. **Rate limiting** on the public API endpoints before opening `API Access` to the internet.
+6. **Operational readiness**: configure TLS termination, encrypted backups and restore drills, monitoring/alerting, and an incident-response process before public launch. Rate limiting is enabled; production requires Redis and fails closed if Redis protection is unavailable.
 
 ---
 
@@ -162,5 +162,31 @@ things are intentionally left as documented next steps rather than guessed at:
 | Delivery/shipping spoof | | ✅ | |
 | Attachment lures | | | ✅ |
 
-Every scan is scored 0–100 and classified: **0–29 safe · 30–64 suspicious
-· 65–100 malicious.**
+Every scan is scored 0–100 and classified: **0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe.
+
+
+## Production deployment
+
+The production stack is defined in `docker-compose.production.yml`. It uses
+PostgreSQL, password-protected Redis, non-root application containers, and
+database migrations before the API starts.
+
+Configure the root `.env` before deployment:
+- `APP_ENV=production`, `DEBUG=false`, and a freshly generated `SECRET_KEY`
+- `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@postgres:5432/DATABASE`
+- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and a strong `REDIS_PASSWORD`
+- `FRONTEND_URL` and `CORS_ORIGINS` set to the public HTTPS application origin
+- SMTP settings if email verification or team invitations are enabled
+
+Validate the resolved configuration with
+`docker compose -f docker-compose.production.yml config`, then start it with
+`docker compose -f docker-compose.production.yml up -d --build`.
+
+The frontend container listens on port 8080 and should sit behind a trusted
+TLS-terminating reverse proxy or managed load balancer. The production Compose
+network gives the frontend a fixed private IP, and Uvicorn trusts forwarded
+client-IP headers only from that proxy. If the default `172.30.0.0/24` subnet
+conflicts with your network, change `APP_NETWORK_SUBNET` and
+`FRONTEND_CONTAINER_IP` together in `.env`. Do not expose the backend,
+PostgreSQL, or Redis ports publicly. Configure automated encrypted database
+backups and test restoration before accepting production data.

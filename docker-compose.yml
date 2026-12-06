@@ -36,7 +36,7 @@ services:
       phishguard:
         ipv4_address: ${FRONTEND_PROXY_IP:-172.30.0.10}
     ports:
-      - "80:80"
+      - "80:8080"
     depends_on:
       backend:
         condition: service_healthy

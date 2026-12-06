@@ -31,10 +31,12 @@ class SettingsTests(unittest.TestCase):
             redis_url="redis://:test-password@cache.example.com:6379/0",
             frontend_url="https://app.example.com",
             cors_origins="https://app.example.com",
+            forwarded_allow_ips="172.30.0.10",
         )
 
         self.assertEqual(settings.environment, "production")
         self.assertEqual(settings.cors_origin_list, ["https://app.example.com"])
+        self.assertEqual(settings.forwarded_allow_ips, "172.30.0.10")
 
     def test_production_rejects_sqlite_and_local_cors(self):
         with self.assertRaisesRegex(ValidationError, "Production requires PostgreSQL"):
@@ -70,6 +72,17 @@ class SettingsTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValidationError, "non-placeholder"):
             self.settings(secret_key="REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS")
+
+    def test_trusted_proxy_allowlist_accepts_ips_and_cidrs_and_rejects_wildcards(self):
+        settings = self.settings(
+            forwarded_allow_ips="172.30.0.10,172.30.1.0/24",
+        )
+        self.assertEqual(
+            settings.forwarded_allow_ips,
+            "172.30.0.10,172.30.1.0/24",
+        )
+        with self.assertRaisesRegex(ValidationError, "must not use a wildcard"):
+            self.settings(forwarded_allow_ips="*")
 
     def test_unsupported_database_url_is_rejected(self):
         with self.assertRaisesRegex(ValidationError, "sqlite\\+aiosqlite or postgresql\\+asyncpg"):

@@ -2,11 +2,11 @@ const VERDICT_STYLES = {
   safe: { color: "#1E6F5C", label: "Safe" },
   suspicious: { color: "#B7791F", label: "Suspicious" },
   malicious: { color: "#B42318", label: "Malicious" },
-  inconclusive: { color: "#6B7280", label: "Inconclusive" },
+  very_malicious: { color: "#6E1018", label: "Very Malicious" },
 };
 
 export default function RiskGauge({ score, verdict }) {
-  const style = VERDICT_STYLES[verdict] || VERDICT_STYLES.safe;
+  const style = VERDICT_STYLES[verdict] || { color: "#6B7280", label: "Unknown" };
   const radius = 70;
   const circumference = Math.PI * radius; // half circle
   const clamped = Math.max(0, Math.min(100, score));

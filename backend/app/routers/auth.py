@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, status
 from pydantic import ValidationError
-from sqlalchemy import select, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user, get_optional_user, hash_password, verify_password
@@ -31,15 +31,96 @@ from app.services.auth_sessions import (
 )
 from app.services.email_delivery import deliver_account_email
 from app.services.mfa import (
+    matching_totp_counter,
     decrypt_secret,
     encrypt_secret,
     generate_secret,
     provisioning_uri,
-    verify_totp,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
 settings = get_settings()
+
+
+async def _record_failed_login(db: AsyncSession, user_id: str, now: datetime) -> None:
+    """Increment failed attempts atomically to avoid lost concurrent updates."""
+    expired_lock = User.locked_until.is_not(None) & (User.locked_until <= now)
+    current_count = case((expired_lock, 0), else_=User.failed_login_attempts)
+    next_count = current_count + 1
+    lock_deadline = now + timedelta(minutes=settings.auth_lockout_minutes)
+    result = await db.execute(
+        update(User)
+        .where(
+            User.id == user_id,
+            or_(User.locked_until.is_(None), User.locked_until <= now),
+        )
+        .values(
+            failed_login_attempts=next_count,
+            locked_until=case(
+                (next_count >= settings.auth_max_failed_attempts, lock_deadline),
+                (expired_lock, None),
+                else_=User.locked_until,
+            ),
+        )
+    )
+    await db.commit()
+    if result.rowcount != 1:
+        raise HTTPException(status_code=423, detail="Account temporarily locked")
+
+
+
+
+async def _consume_totp_code(
+    db: AsyncSession,
+    user: User,
+    code: str | None,
+    transition: str | None = None,
+) -> bool:
+    """Atomically consume a TOTP time step and optionally change MFA state."""
+    if not user.mfa_secret_encrypted:
+        return False
+    try:
+        secret = decrypt_secret(user.mfa_secret_encrypted)
+    except ValueError:
+        return False
+    counter = matching_totp_counter(secret, code)
+    if counter is None:
+        return False
+
+    values = {"mfa_last_counter": counter}
+    conditions = [
+        User.id == user.id,
+        User.mfa_secret_encrypted == user.mfa_secret_encrypted,
+        or_(User.mfa_last_counter.is_(None), User.mfa_last_counter < counter),
+    ]
+    if transition == "enable":
+        conditions.append(User.mfa_enabled.is_(False))
+        values["mfa_enabled"] = True
+        values["token_version"] = User.token_version + 1
+    elif transition == "disable":
+        conditions.append(User.mfa_enabled.is_(True))
+        values["mfa_enabled"] = False
+        values["mfa_secret_encrypted"] = None
+        values["token_version"] = User.token_version + 1
+    elif transition is None:
+        conditions.append(User.mfa_enabled.is_(True))
+    else:
+        raise ValueError("Unsupported MFA transition")
+
+    result = await db.execute(update(User).where(*conditions).values(**values))
+    await db.commit()
+    return result.rowcount == 1
+
+
+async def _revoke_all_refresh_tokens(db: AsyncSession, user_id: str) -> None:
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.owner_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    await db.commit()
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
@@ -59,7 +140,8 @@ async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)):
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
         team_id=team.id if team else None,
-        is_admin=bool(team),  # creating a team makes you its admin
+        is_admin=bool(team),  # retained for compatibility with existing clients
+        team_role="owner" if team else None,
         is_email_verified=not settings.email_verification_required,
     )
     db.add(user)
@@ -105,25 +187,13 @@ async def login(
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     if user.locked_until and user.locked_until > now:
         raise HTTPException(status_code=423, detail="Account temporarily locked")
-    if user.locked_until and user.locked_until <= now:
-        user.locked_until = None
-        user.failed_login_attempts = 0
-
     if not verify_password(payload.password, user.hashed_password):
-        user.failed_login_attempts += 1
-        if user.failed_login_attempts >= settings.auth_max_failed_attempts:
-            user.locked_until = now + timedelta(minutes=settings.auth_lockout_minutes)
-        await db.commit()
+        await _record_failed_login(db, user.id, now)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     if user.mfa_enabled:
-        if not user.mfa_secret_encrypted or not verify_totp(
-            decrypt_secret(user.mfa_secret_encrypted), payload.mfa_code
-        ):
-            user.failed_login_attempts += 1
-            if user.failed_login_attempts >= settings.auth_max_failed_attempts:
-                user.locked_until = now + timedelta(minutes=settings.auth_lockout_minutes)
-            await db.commit()
+        if not await _consume_totp_code(db, user, payload.mfa_code):
+            await _record_failed_login(db, user.id, now)
             raise HTTPException(status_code=401, detail="Incorrect email or MFA code")
 
     if settings.email_verification_required and not user.is_email_verified:
@@ -274,11 +344,10 @@ async def enable_mfa(
 ):
     if not current_user.mfa_secret_encrypted:
         raise HTTPException(status_code=409, detail="Start MFA setup first")
-    if not verify_totp(decrypt_secret(current_user.mfa_secret_encrypted), payload.code):
-        raise HTTPException(status_code=400, detail="Invalid MFA code")
-    current_user.mfa_enabled = True
-    await db.commit()
-    return MessageResponse(message="MFA enabled")
+    if not await _consume_totp_code(db, current_user, payload.code, transition="enable"):
+        raise HTTPException(status_code=400, detail="Invalid, expired, or already-used MFA code")
+    await _revoke_all_refresh_tokens(db, current_user.id)
+    return MessageResponse(message="MFA enabled; sign in again")
 
 
 @router.post("/mfa/disable", response_model=MessageResponse)
@@ -289,17 +358,9 @@ async def disable_mfa(
 ):
     if not current_user.mfa_enabled or not current_user.mfa_secret_encrypted:
         raise HTTPException(status_code=409, detail="MFA is not enabled")
-    if not verify_totp(decrypt_secret(current_user.mfa_secret_encrypted), payload.code):
-        raise HTTPException(status_code=400, detail="Invalid MFA code")
-    current_user.mfa_enabled = False
-    current_user.mfa_secret_encrypted = None
-    current_user.token_version += 1
-    await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.owner_id == current_user.id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(timezone.utc).replace(tzinfo=None))
-    )
-    await db.commit()
+    if not await _consume_totp_code(db, current_user, payload.code, transition="disable"):
+        raise HTTPException(status_code=400, detail="Invalid, expired, or already-used MFA code")
+    await _revoke_all_refresh_tokens(db, current_user.id)
     return MessageResponse(message="MFA disabled; sign in again")
 
 
