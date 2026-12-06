@@ -42,7 +42,7 @@ def resolve_public_addresses(host: str, port: int) -> list[str]:
         literal = None
 
     if literal is not None:
-        if not literal.is_global:
+        if not _is_public_address(str(literal)):
             raise SSRFBlocked("Non-public IP destinations are not allowed")
         return [str(literal)]
 
