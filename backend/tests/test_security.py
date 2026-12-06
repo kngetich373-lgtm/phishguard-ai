@@ -26,6 +26,16 @@ from app.services.mfa import totp_code
 
 
 class SecurityTests(unittest.TestCase):
+    def setUp(self):
+        # Keep the shared in-memory middleware rate-limit bucket isolated
+        # between tests; production limits remain unchanged.
+        middleware = app.middleware_stack
+        while middleware is not None:
+            if isinstance(middleware, SimpleRateLimitMiddleware):
+                middleware.requests.clear()
+                break
+            middleware = getattr(middleware, "app", None)
+
     @classmethod
     def setUpClass(cls):
         cls.client_context = TestClient(app)
