@@ -2,16 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body { @apply bg-surface text-ink font-body; }
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --pg-green: #087443;
+  --pg-emerald: #12a66a;
+  --pg-lime: #a3d65c;
+}
 
-::selection { background: #1C3AA9; color: white; }
+html, body, #root { min-height: 100%; }
+html { scroll-behavior: smooth; background: #f7faf8; }
+body { @apply bg-surface text-ink font-body; margin: 0; min-width: 320px; overflow-x: clip; }
+button, input, textarea, select { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+img, svg, video, canvas { max-width: 100%; }
+:focus-visible { outline: 2px solid var(--pg-emerald); outline-offset: 3px; }
+::selection { background: #b8ebd0; color: #063d28; }
 
 .scanline {
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
-    transparent 2px,
-    rgba(28,58,169,0.035) 2px,
-    rgba(28,58,169,0.035) 3px
+    transparent 3px,
+    rgba(18,166,106,0.045) 3px,
+    rgba(18,166,106,0.045) 4px
   );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
