@@ -71,6 +71,14 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "only explicit IP addresses or CIDR"):
             self.settings(forwarded_allow_ips="*")
 
+    def test_metrics_require_a_long_token_when_enabled(self):
+        settings = self.settings(metrics_enabled=False)
+        self.assertFalse(settings.metrics_enabled)
+        with self.assertRaisesRegex(ValidationError, "METRICS_TOKEN must be at least 32 characters"):
+            self.settings(metrics_enabled=True, metrics_token="short")
+        enabled = self.settings(metrics_enabled=True, metrics_token=secrets.token_hex(32))
+        self.assertTrue(enabled.metrics_enabled)
+
     def test_unsupported_database_url_is_rejected(self):
         with self.assertRaisesRegex(ValidationError, "sqlite\\+aiosqlite or postgresql\\+asyncpg"):
             self.settings(database_url="postgresql://user:pass@db.example.com/phishguard")
