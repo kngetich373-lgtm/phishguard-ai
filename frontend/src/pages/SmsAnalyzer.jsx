@@ -77,6 +77,7 @@ export default function SmsAnalyzer() {
               <div className="flex items-center gap-2 mb-1">
                 <VerdictBadge verdict={result.verdict} />
               </div>
+              {result.degraded && <p className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800">Google Web Risk was unavailable for one or more embedded links. Those links were not verified by the external provider.</p>}
               <p className="text-[13.5px] text-ink/70 mb-4 italic">"{result.input_value}"</p>
               <p className="text-[12.5px] font-semibold text-ink/45 tracking-wide mb-2">WHY THIS VERDICT</p>
               <ul className="space-y-1.5">
