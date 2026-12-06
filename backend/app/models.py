@@ -137,7 +137,7 @@ class Scan(Base):
     reasons_json: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of strings
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), nullable=True, index=True)
     owner: Mapped["User | None"] = relationship(back_populates="scans")
 
