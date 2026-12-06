@@ -6,6 +6,7 @@ import RiskGauge from "../components/RiskGauge";
 
 export default function UrlScanner() {
   const [url, setUrl] = useState("");
+  const [shareWithGoogleWebRisk, setShareWithGoogleWebRisk] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -17,7 +18,7 @@ export default function UrlScanner() {
     setError("");
     setResult(null);
     try {
-      const res = await scanUrl(url.trim());
+      const res = await scanUrl(url.trim(), shareWithGoogleWebRisk);
       setResult(res.data);
     } catch (err) {
       setError("Couldn't scan that URL. Please try again.");
@@ -45,6 +46,10 @@ export default function UrlScanner() {
           <Button type="submit" disabled={loading}>
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Scan URL"}
           </Button>
+          <label className="flex items-start gap-2 text-xs text-ink/55 sm:col-span-2">
+            <input type="checkbox" checked={shareWithGoogleWebRisk} onChange={(e) => setShareWithGoogleWebRisk(e.target.checked)} className="mt-0.5 accent-emerald-600" />
+            <span>Optional: send this full URL, including its path and query parameters, to Google Web Risk for an additional threat-intelligence check. Only enabled when the service is configured.</span>
+          </label>
         </form>
       </Card>
 
