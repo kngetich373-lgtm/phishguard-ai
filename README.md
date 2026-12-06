@@ -165,6 +165,8 @@ things are intentionally left as documented next steps rather than guessed at:
 URL risk scores are 0–100 and classified: **exactly 0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe. Official-domain allowlisting is exact registrable-domain matching; lookalike domains and deceptive subdomains are not trusted.
 
 
+Team owners can transfer ownership to another verified member from the Team page or via `POST /api/team/transfer-ownership`. The former owner becomes an admin, the new owner receives the owner role, and both accounts' active sessions are revoked. This allows the former owner to proceed with account deletion without orphaning a team.
+
 ## Privacy controls and data retention
 
 Authenticated users can export their personal account profile, scan history, and alerts as JSON with `GET /api/privacy/export`, or permanently delete their personal scan history and associated alerts with `DELETE /api/privacy/scans`. These operations do not delete the account or other team members' records. Team administrators should review the impact of deleting scans they created that are visible to their team.
