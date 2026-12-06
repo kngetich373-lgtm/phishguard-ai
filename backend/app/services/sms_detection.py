@@ -34,7 +34,7 @@ DELIVERY_SPOOF = [
 URL_PATTERN = re.compile(r"(https?://\S+|www\.\S+|\b[a-z0-9-]+\.(?:com|net|org|xyz|top|info|biz|click)\S*)", re.I)
 
 
-def score_sms(message: str, sender: str | None = None) -> tuple[float, list[str]]:
+def score_sms(message: str, sender: str | None = None, check_live_signals: bool = True) -> tuple[float, list[str]]:
     reasons: list[str] = []
     score = 0.0
     text = message.lower()
@@ -67,7 +67,7 @@ def score_sms(message: str, sender: str | None = None) -> tuple[float, list[str]
     if urls_found:
         worst_url_score = 0.0
         for u in urls_found[:3]:
-            u_score, _ = score_url(u)
+            u_score, _ = score_url(u, check_domain_age=check_live_signals)
             worst_url_score = max(worst_url_score, u_score)
         if worst_url_score >= 30:
             score += 20
