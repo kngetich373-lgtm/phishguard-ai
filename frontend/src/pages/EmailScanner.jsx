@@ -6,6 +6,7 @@ import RiskGauge from "../components/RiskGauge";
 
 export default function EmailScanner() {
   const [form, setForm] = useState({ sender: "", subject: "", body: "" });
+  const [shareWithGoogleWebRisk, setShareWithGoogleWebRisk] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -19,7 +20,7 @@ export default function EmailScanner() {
     setError("");
     setResult(null);
     try {
-      const res = await scanEmail(form.subject, form.body, form.sender || undefined);
+      const res = await scanEmail(form.subject, form.body, form.sender || undefined, shareWithGoogleWebRisk);
       setResult(res.data);
     } catch {
       setError("Couldn't scan that email. Please try again.");
@@ -61,6 +62,10 @@ export default function EmailScanner() {
             placeholder="Paste the full email body here…"
             className="w-full border border-line rounded-md px-3.5 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand resize-none"
           />
+          <label className="flex items-start gap-2 text-xs text-ink/55">
+            <input type="checkbox" checked={shareWithGoogleWebRisk} onChange={(e) => setShareWithGoogleWebRisk(e.target.checked)} className="mt-0.5 accent-emerald-600" />
+            <span>Optional: send links found in this email body to Google Web Risk for a reputation check. Only extracted URLs are shared, not the email text, subject or sender.</span>
+          </label>
           <Button type="submit" disabled={loading}>
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Scan email"}
           </Button>
