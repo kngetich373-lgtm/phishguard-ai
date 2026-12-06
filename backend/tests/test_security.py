@@ -616,6 +616,21 @@ class SecurityTests(unittest.TestCase):
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
         _, member = self.invite_and_accept(owner_auth, "Read Only Member")
         member_id = member["user"]["id"]
+        promoted = self.client.patch(
+            f"/api/team/members/{member_id}/role",
+            headers=owner_auth,
+            json={"role": "admin"},
+        )
+        self.assertEqual(promoted.status_code, 200, promoted.text)
+        admin_login = self.client.post(
+            "/api/auth/login",
+            json={"email": member["user"]["email"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(admin_login.status_code, 200, admin_login.text)
+        admin_auth = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+        created_key = self.client.post("/api/reports/api-keys", headers=admin_auth)
+        self.assertEqual(created_key.status_code, 200, created_key.text)
+
         changed = self.client.patch(
             f"/api/team/members/{member_id}/role",
             headers=owner_auth,
@@ -632,6 +647,14 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/reports/history", headers=viewer_auth).status_code, 200)
         self.assertEqual(
             self.client.post("/api/scan/sms", headers=viewer_auth, json={"message": "hello"}).status_code,
+            403,
+        )
+        self.assertEqual(self.client.post("/api/reports/api-keys", headers=viewer_auth).status_code, 403)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/reports/api-keys/{created_key.json()['id']}",
+                headers=viewer_auth,
+            ).status_code,
             403,
         )
         team = self.client.get("/api/team/me", headers=viewer_auth)
