@@ -98,7 +98,11 @@ def check_url_reputation(url: str) -> SafeBrowsingResult:
             if response.status != 200:
                 return SafeBrowsingResult(status="unavailable", error_code="http_error")
             payload = json.loads(response.read().decode("utf-8") or "{}")
+        if not isinstance(payload, dict):
+            return SafeBrowsingResult(status="unavailable", error_code="invalid_response")
         matches = payload.get("matches") or []
+        if not isinstance(matches, list):
+            return SafeBrowsingResult(status="unavailable", error_code="invalid_response")
         threat_types = tuple(sorted({
             str(item.get("threatType"))
             for item in matches
@@ -113,7 +117,7 @@ def check_url_reputation(url: str) -> SafeBrowsingResult:
         result = SafeBrowsingResult(status="unavailable", error_code=f"http_{exc.code}")
     except (URLError, TimeoutError, OSError):
         result = SafeBrowsingResult(status="unavailable", error_code="network_error")
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError, AttributeError):
         result = SafeBrowsingResult(status="unavailable", error_code="invalid_response")
 
     if result.status in {"clean", "match"}:
