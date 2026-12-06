@@ -86,7 +86,8 @@ async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)):
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
         team_id=team.id if team else None,
-        is_admin=bool(team),  # creating a team makes you its admin
+        is_admin=bool(team),  # retained for compatibility with existing clients
+        team_role="owner" if team else None,
         is_email_verified=not settings.email_verification_required,
     )
     db.add(user)
