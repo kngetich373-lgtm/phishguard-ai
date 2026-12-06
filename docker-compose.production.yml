@@ -8,8 +8,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - phishguard
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", "pg_isready -U \"${POSTGRES_USER}\" -d \"${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -27,6 +29,8 @@ services:
       retries: 5
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    networks:
+      - phishguard
 
   backend:
     build: ./backend
@@ -39,6 +43,9 @@ services:
       HOST: 0.0.0.0
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to a postgresql+asyncpg URL}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      FORWARDED_ALLOW_IPS: ${FRONTEND_PROXY_IP:-172.30.0.10}
+    networks:
+      - phishguard
     command: ["sh", "-c", "alembic upgrade head && python -m app.run"]
     depends_on:
       postgres:
@@ -62,6 +69,9 @@ services:
       args:
         VITE_API_BASE_URL: /api
     restart: unless-stopped
+    networks:
+      phishguard:
+        ipv4_address: ${FRONTEND_PROXY_IP:-172.30.0.10}
     ports:
       - "${HTTP_PORT:-8080}:80"
     depends_on:
@@ -71,3 +81,9 @@ services:
 volumes:
   postgres_data:
   redis_data:
+
+networks:
+  phishguard:
+    ipam:
+      config:
+        - subnet: ${PHISHGUARD_SUBNET:-172.30.0.0/24}

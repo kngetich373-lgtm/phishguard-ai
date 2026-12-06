@@ -51,6 +51,19 @@ class SettingsTests(unittest.TestCase):
                 redis_url="redis://:test-password@cache.example.com:6379/0",
             )
 
+    def test_trusted_proxy_allowlist_requires_explicit_ip_addresses(self):
+        settings = self.settings(forwarded_allow_ips="172.30.0.10,10.20.0.0/16")
+        self.assertEqual(settings.forwarded_allow_ips, "172.30.0.10,10.20.0.0/16")
+
+        with self.assertRaisesRegex(ValidationError, "must not use a wildcard"):
+            self.settings(forwarded_allow_ips="*")
+
+        with self.assertRaisesRegex(ValidationError, "valid IP addresses or CIDR"):
+            self.settings(forwarded_allow_ips="frontend.internal")
+
+        with self.assertRaisesRegex(ValidationError, "must contain explicit trusted proxy"):
+            self.settings(forwarded_allow_ips="")
+
     def test_missing_or_placeholder_secrets_are_rejected(self):
         with self.assertRaisesRegex(ValidationError, "SECRET_KEY is required"):
             self.settings(secret_key="")

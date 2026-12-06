@@ -8,6 +8,9 @@ services:
       HOST: 0.0.0.0
       PORT: 8000
       DATABASE_URL: ${DATABASE_URL_COMPOSE:-sqlite+aiosqlite:////app/data/phishguard.db}
+      FORWARDED_ALLOW_IPS: ${FRONTEND_PROXY_IP:-172.30.0.10}
+    networks:
+      - phishguard
     ports:
       - "8000:8000"
     volumes:
@@ -29,6 +32,9 @@ services:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
     container_name: phishguard-frontend
+    networks:
+      phishguard:
+        ipv4_address: ${FRONTEND_PROXY_IP:-172.30.0.10}
     ports:
       - "80:80"
     depends_on:
@@ -37,3 +43,9 @@ services:
 
 volumes:
   backend_data:
+
+networks:
+  phishguard:
+    ipam:
+      config:
+        - subnet: ${PHISHGUARD_SUBNET:-172.30.0.0/24}

@@ -12,6 +12,7 @@ def main():
         port=settings.port,
         log_level=settings.log_level.lower(),
         reload=settings.debug,
+        forwarded_allow_ips=settings.forwarded_allow_ips,
     )
 
 
