@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_user, has_team_admin_role
 from app.database import get_db
 from app.models import User, Team, RefreshToken
-from app.schemas import TeamOut, TeamInviteRequest, TeamInviteAcceptRequest, MessageResponse, Token, UserOut
+from app.schemas import TeamOut, TeamInviteRequest, TeamInviteAcceptRequest, TeamRoleUpdate, MessageResponse, Token, UserOut
 from app.auth import hash_password
 from app.config import get_settings
 from app.services.email_delivery import deliver_account_email
@@ -37,7 +37,7 @@ async def invite_member(
 ):
     if not current_user.team_id:
         raise HTTPException(status_code=400, detail="You must belong to a team to invite members")
-    if not current_user.is_admin:
+    if not has_team_admin_role(current_user):
         raise HTTPException(status_code=403, detail="Only team administrators can invite members")
 
     existing = await db.execute(select(User).where(User.email == payload.email))
@@ -53,6 +53,7 @@ async def invite_member(
         full_name=payload.full_name,
         team_id=current_user.team_id,
         is_admin=False,
+        team_role="analyst",
         is_email_verified=False,
     )
     db.add(pending_member)
@@ -92,7 +93,7 @@ async def remove_member(
 ):
     if not current_user.team_id:
         raise HTTPException(status_code=400, detail="You must belong to a team to manage members")
-    if not current_user.is_admin:
+    if not has_team_admin_role(current_user):
         raise HTTPException(status_code=403, detail="Only team administrators can remove members")
     if member_id == current_user.id:
         raise HTTPException(status_code=400, detail="Administrators cannot remove themselves")
@@ -106,6 +107,10 @@ async def remove_member(
     member = result.scalar_one_or_none()
     if member is None:
         raise HTTPException(status_code=404, detail="Team member not found")
+    if member.team_role == "owner":
+        raise HTTPException(status_code=403, detail="The team owner cannot be removed")
+    if current_user.team_role != "owner" and member.team_role == "admin":
+        raise HTTPException(status_code=403, detail="Only the owner can remove another administrator")
 
     # Incrementing token_version invalidates every existing access token.
     # Revoke refresh tokens as well so the removed account cannot renew a session.
@@ -121,3 +126,42 @@ async def remove_member(
         .values(revoked_at=now)
     )
     await db.commit()
+
+
+@router.patch("/members/{member_id}/role", response_model=MessageResponse)
+async def update_member_role(
+    member_id: str,
+    payload: TeamRoleUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not current_user.team_id:
+        raise HTTPException(status_code=400, detail="You must belong to a team to manage roles")
+    if not has_team_admin_role(current_user):
+        raise HTTPException(status_code=403, detail="Only team administrators can manage roles")
+    if member_id == current_user.id:
+        raise HTTPException(status_code=400, detail="You cannot change your own role")
+
+    result = await db.execute(
+        select(User).where(User.id == member_id, User.team_id == current_user.team_id)
+    )
+    member = result.scalar_one_or_none()
+    if member is None:
+        raise HTTPException(status_code=404, detail="Team member not found")
+    if member.team_role == "owner":
+        raise HTTPException(status_code=403, detail="The owner role cannot be changed")
+    if current_user.team_role != "owner":
+        if member.team_role == "admin" or payload.role == "admin":
+            raise HTTPException(status_code=403, detail="Only the owner can grant or change administrator roles")
+
+    member.team_role = payload.role
+    member.is_admin = payload.role == "admin"
+    member.token_version += 1
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.owner_id == member.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    await db.commit()
+    return MessageResponse(message="Team role updated; the member must sign in again")
