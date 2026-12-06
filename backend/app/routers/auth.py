@@ -391,7 +391,7 @@ async def enable_mfa(
     await db.commit()
     await _revoke_all_refresh_tokens(db, current_user.id)
     return MfaRecoveryCodesResponse(
-        message="MFA enabled. Save these recovery codes now; they will not be shown again.",
+        message="MFA enabled; sign in again. Save these recovery codes now; they will not be shown again.",
         recovery_codes=recovery_codes,
     )
 
