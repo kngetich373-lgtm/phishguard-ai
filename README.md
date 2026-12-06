@@ -165,6 +165,10 @@ things are intentionally left as documented next steps rather than guessed at:
 URL risk scores are 0–100 and classified: **exactly 0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe. Official-domain allowlisting is exact registrable-domain matching; lookalike domains and deceptive subdomains are not trusted.
 
 
+## Operational health and request tracing
+
+The API exposes `/api/health` and `/api/health/live` for liveness checks and `/api/ready` for readiness. Readiness checks the database and, in production, the Alembic migration state and configured Redis service. Configure your load balancer/container orchestrator to restart unhealthy instances based on liveness and route traffic only to ready instances. Every response includes an `X-Request-ID`; valid caller-provided IDs are preserved, while invalid values are replaced with a generated UUID. Structured request-completion logs include the request ID, method, path (never query parameters), status, and duration. Do not place credentials or personal data in custom request IDs.
+
 ## Multi-factor authentication
 
 Users can configure TOTP-based MFA from the Account Security page. Enabling MFA issues ten single-use recovery codes; the raw codes are shown once, while only SHA-256 hashes are stored. Each recovery code can be used once at login as an alternative to a TOTP code. Disabling MFA requires a fresh TOTP code and invalidates existing sessions. Recovery codes are deleted when MFA is disabled or the account is deleted. Keep the displayed codes in a secure password manager; they are not recoverable by support.
