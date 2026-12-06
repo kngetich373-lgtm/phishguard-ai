@@ -293,6 +293,9 @@ def is_trusted_official_domain(raw_url: str) -> bool:
         return registered_domain in BRAND_DOMAINS and host in {
             registered_domain,
             f"www.{registered_domain}",
+        } and host in {
+            registered_domain,
+            f"www.{registered_domain}",
         }
     except (ValueError, UnicodeError):
         return False
