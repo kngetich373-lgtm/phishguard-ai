@@ -167,6 +167,7 @@ class ReportSummary(BaseModel):
     safe_count: int
     suspicious_count: int
     malicious_count: int
+    very_malicious_count: int = 0
     scans_by_type: dict[str, int]
     recent_scans: list[ScanResult]
 
