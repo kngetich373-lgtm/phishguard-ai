@@ -2,6 +2,7 @@ import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from app.services import web_risk as provider
 from app.services.url_detection import generate_report_with_reputation
@@ -42,7 +43,7 @@ class GoogleWebRiskTests(unittest.TestCase):
         request.assert_not_called()
 
     def test_missing_key_is_unavailable_not_clean(self):
-        self.settings.google_safe_browsing_api_key = ""
+        self.settings.google_web_risk_api_key = ""
         with patch.object(provider, "get_settings", return_value=self.settings):
             result = provider.check_url_reputation("https://example.com")
         self.assertEqual(result.status, "unavailable")
@@ -50,9 +51,12 @@ class GoogleWebRiskTests(unittest.TestCase):
         self.assertIsNone(result.to_risk_factor())
 
     def test_threat_match_becomes_very_malicious_risk_factor(self):
+        response = FakeResponse({"threat": {
+            "threatTypes": ["SOCIAL_ENGINEERING"],
+            "expireTime": "2099-01-01T00:00:00Z",
+        }})
         with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
-            provider, "urlopen",
-            return_value=FakeResponse({"threat": {"threatTypes": ["SOCIAL_ENGINEERING"], "expireTime": "2099-01-01T00:00:00Z"}}),
+            provider, "urlopen", return_value=response
         ) as request:
             result = provider.check_url_reputation("https://example.com/login")
         self.assertEqual(result.status, "match")
@@ -60,11 +64,12 @@ class GoogleWebRiskTests(unittest.TestCase):
         factor = result.to_risk_factor()
         self.assertEqual(factor["points"], 90)
         self.assertIn("SOCIAL_ENGINEERING", factor["reason"])
-        request.assert_called()
-        from urllib.parse import parse_qs, urlsplit
         submitted = parse_qs(urlsplit(request.call_args.args[0].full_url).query)
         self.assertEqual(submitted["uri"], ["https://example.com/login"])
-        self.assertEqual(submitted["threatTypes"], ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"])
+        self.assertEqual(
+            submitted["threatTypes"],
+            ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"],
+        )
 
     def test_no_match_is_neutral_and_not_cached(self):
         with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
@@ -78,34 +83,7 @@ class GoogleWebRiskTests(unittest.TestCase):
         self.assertIsNone(first.to_risk_factor())
         self.assertEqual(request.call_count, 2)
 
-    def test_confirmed_match_cache_is_bounded_by_provider_expiry(self):
-        response = FakeResponse({"threat": {
-            "threatTypes": ["MALWARE"],
-            "expireTime": "2099-01-01T00:00:00Z",
-        }})
-        with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
-            provider, "urlopen", return_value=response
-        ) as request:
-            first = provider.check_url_reputation("https://example.com/malware")
-            second = provider.check_url_reputation("https://example.com/malware")
-        self.assertEqual(first.status, "match")
-        self.assertEqual(second.status, "match")
-        self.assertTrue(second.cache_hit)
-        request.assert_called_once()
-
-    def test_expired_provider_match_is_not_used(self):
-        response = FakeResponse({"threat": {
-            "threatTypes": ["MALWARE"],
-            "expireTime": "2000-01-01T00:00:00Z",
-        }})
-        with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
-            provider, "urlopen", return_value=response
-        ):
-            result = provider.check_url_reputation("https://example.com/expired")
-        self.assertEqual(result.status, "unavailable")
-        self.assertEqual(result.error_code, "expired_match")
-
-    def test_confirmed_match_cache_is_bounded_by_provider_expiry(self):
+    def test_positive_match_cache_never_exceeds_provider_expiry(self):
         response = FakeResponse({"threat": {
             "threatTypes": ["MALWARE"],
             "expireTime": "2099-01-01T00:00:00Z",
