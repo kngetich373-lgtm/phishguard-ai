@@ -56,6 +56,28 @@ class SecurityTests(unittest.TestCase):
             headers={"Authorization": f"Bearer {token}"} if token else {},
         )
 
+    def invite_and_accept(self, owner_auth, full_name="Invited Member"):
+        sent = {}
+
+        async def capture_email(_recipient, _subject, body):
+            sent["token"] = re.search(r"token=([^\\s]+)", body).group(1)
+
+        email = f"{secrets.token_hex(6)}@example.com"
+        with patch("app.routers.team.deliver_account_email", capture_email):
+            invitation = self.client.post(
+                "/api/team/invite",
+                headers=owner_auth,
+                json={"email": email, "full_name": full_name},
+            )
+        self.assertEqual(invitation.status_code, 200, invitation.text)
+        self.assertNotIn("access_token", invitation.json())
+        accepted = self.client.post(
+            "/api/team/invite/accept",
+            json={"token": sent["token"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        return invitation.json(), accepted.json()
+
     def test_auth_required_expired_token_rejected_and_security_headers_present(self):
         self.assertEqual(self.client.get("/api/reports/history").status_code, 401)
         self.assertEqual(
@@ -443,17 +465,8 @@ class SecurityTests(unittest.TestCase):
     def test_scan_history_is_shared_within_team_but_isolated_between_teams(self):
         _, team_owner = self.register(team_name="North Operations")
         owner_auth = {"Authorization": f"Bearer {team_owner['access_token']}"}
-        invited = self.client.post(
-            "/api/team/invite",
-            headers=owner_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-                "full_name": "Team Member",
-            },
-        )
-        self.assertEqual(invited.status_code, 200, invited.text)
-        member_auth = {"Authorization": f"Bearer {invited.json()['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Team Member")
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
 
         scan = self.client.post(
             "/api/scan/sms",
@@ -480,17 +493,7 @@ class SecurityTests(unittest.TestCase):
     def test_team_admin_removal_revokes_member_access_and_refresh(self):
         _, owner = self.register(team_name="Removal Team")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
-        invited = self.client.post(
-            "/api/team/invite",
-            headers=owner_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-                "full_name": "Member To Remove",
-            },
-        )
-        self.assertEqual(invited.status_code, 200, invited.text)
-        member = invited.json()
+        _, member = self.invite_and_accept(owner_auth, "Member To Remove")
         member_id = member["user"]["id"]
         member_auth = {"Authorization": f"Bearer {member['access_token']}"}
 
@@ -532,27 +535,11 @@ class SecurityTests(unittest.TestCase):
     def test_team_member_cannot_remove_another_member(self):
         _, owner = self.register(team_name="Member Permissions")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
-        first = self.client.post(
-            "/api/team/invite",
-            headers=owner_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-            },
-        )
-        second = self.client.post(
-            "/api/team/invite",
-            headers=owner_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-            },
-        )
-        self.assertEqual(first.status_code, 200, first.text)
-        self.assertEqual(second.status_code, 200, second.text)
-        member_auth = {"Authorization": f"Bearer {first.json()['access_token']}"}
+        _, first = self.invite_and_accept(owner_auth, "First Member")
+        _, second = self.invite_and_accept(owner_auth, "Second Member")
+        member_auth = {"Authorization": f"Bearer {first['access_token']}"}
         denied = self.client.delete(
-            f"/api/team/members/{second.json()['user']['id']}",
+            f"/api/team/members/{second['user']['id']}",
             headers=member_auth,
         )
         self.assertEqual(denied.status_code, 403)
@@ -560,24 +547,12 @@ class SecurityTests(unittest.TestCase):
     def test_team_invitation_requires_team_admin(self):
         _, owner = self.register(team_name="Red Team")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
-        invite = self.client.post(
-            "/api/team/invite",
-            headers=owner_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-                "full_name": "Member",
-            },
-        )
-        self.assertEqual(invite.status_code, 200, invite.text)
-        member_auth = {"Authorization": f"Bearer {invite.json()['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Member")
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
         denied = self.client.post(
             "/api/team/invite",
             headers=member_auth,
-            json={
-                "email": f"{secrets.token_hex(6)}@example.com",
-                "password": "a-strong-test-password",
-            },
+            json={"email": f"{secrets.token_hex(6)}@example.com"},
         )
         self.assertEqual(denied.status_code, 403)
 
