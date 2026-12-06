@@ -12,6 +12,7 @@ import Alerts from "./pages/Alerts";
 import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
 import Team from "./pages/Team";
+import AcceptTeamInvite from "./pages/AcceptTeamInvite";
 import ApiAccess from "./pages/ApiAccess";
 
 function AppShell({ children }) {
@@ -28,6 +29,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/accept-team-invite" element={<AcceptTeamInvite />} />
 
       <Route path="/" element={<AppShell><Landing /></AppShell>} />
       <Route path="/scan/url" element={<AppShell><UrlScanner /></AppShell>} />
