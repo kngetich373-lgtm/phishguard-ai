@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import { acceptTeamInvite } from "../api/client";
@@ -9,11 +9,15 @@ export default function AcceptTeamInvite() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { login } = useAuth();
+  const [token] = useState(() => params.get("token") || "");
+  const hasTokenParam = params.has("token");
+  useEffect(() => {
+    if (hasTokenParam) navigate("/accept-team-invite", { replace: true });
+  }, [hasTokenParam, navigate]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const token = params.get("token") || "";
 
   const submit = async (event) => {
     event.preventDefault();
