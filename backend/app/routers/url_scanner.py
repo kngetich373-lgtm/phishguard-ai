@@ -16,7 +16,7 @@ from app.schemas import URLScanRequest, ScanResult
 from app.services.url_detection import generate_report_with_reputation, is_trusted_official_domain
 from app.services.websocket_manager import manager
 from app.ml.ml_model import predict_url, ml_to_risk_factor
-from app.services.google_safe_browsing import check_url_reputation
+from app.services.web_risk import check_url_reputation
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ async def scan_url(
         logger.warning("ML scoring failed; falling back to heuristics only", extra={"error_type": type(exc).__name__})
 
     # Third-party lookup is strictly opt-in: enabling it sends the full URL,
-    # including its path/query, to Google Safe Browsing. Provider failures are
+    # including its path/query, to Google Web Risk. Provider failures are
     # recorded as unavailable and never treated as a clean result.
     safe_browsing_result = check_url_reputation(normalized_url)
     safe_browsing_factor = safe_browsing_result.to_risk_factor()
