@@ -5,7 +5,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
-    Alert, ApiKey, OneTimeToken, RefreshToken, RevokedAccessToken,
+    Alert, ApiKey, MfaRecoveryCode, OneTimeToken, RefreshToken, RevokedAccessToken,
     Scan, Team, User,
 )
 
@@ -40,6 +40,9 @@ async def delete_account_data(db: AsyncSession, user: User) -> dict[str, int]:
     )
     scan_result = await db.execute(delete(Scan).where(scan_scope))
     key_result = await db.execute(delete(ApiKey).where(ApiKey.owner_id == user.id))
+    recovery_result = await db.execute(
+        delete(MfaRecoveryCode).where(MfaRecoveryCode.owner_id == user.id)
+    )
     one_time_result = await db.execute(
         delete(OneTimeToken).where(OneTimeToken.owner_id == user.id)
     )
@@ -59,6 +62,7 @@ async def delete_account_data(db: AsyncSession, user: User) -> dict[str, int]:
         "alerts": max(alert_result.rowcount or 0, 0),
         "scans": max(scan_result.rowcount or 0, 0),
         "api_keys": max(key_result.rowcount or 0, 0),
+        "mfa_recovery_codes": max(recovery_result.rowcount or 0, 0),
         "one_time_tokens": max(one_time_result.rowcount or 0, 0),
         "refresh_tokens": max(refresh_result.rowcount or 0, 0),
         "revoked_access_tokens": max(revoked_result.rowcount or 0, 0),
