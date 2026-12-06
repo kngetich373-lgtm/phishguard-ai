@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     google_redirect_uri: str = "http://localhost:8000/api/email/oauth/callback"
 
     anthropic_api_key: str = ""
-    google_safe_browsing_api_key: str = Field(default="", repr=False, validation_alias="GOOGLE_SAFE_BROWSING_API_KEY")
+    google_web_risk_api_key: str = Field(default="", repr=False, validation_alias="GOOGLE_WEB_RISK_API_KEY")
     threat_intel_enabled: bool = Field(default=False, validation_alias="THREAT_INTEL_ENABLED")
     threat_intel_timeout_seconds: float = Field(default=3.0, ge=0.5, le=10.0, validation_alias="THREAT_INTEL_TIMEOUT_SECONDS")
     smtp_host: str = ""
