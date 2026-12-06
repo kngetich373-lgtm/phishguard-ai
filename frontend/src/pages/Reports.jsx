@@ -48,7 +48,7 @@ export default function Reports() {
               filter === f ? "bg-ink text-white border-ink" : "border-line text-ink/60 hover:bg-ink/[0.04]"
             }`}
           >
-            {f}
+            {f === "very_malicious" ? "Very Malicious" : f}
           </button>
         ))}
       </div>
