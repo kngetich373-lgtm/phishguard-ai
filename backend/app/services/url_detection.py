@@ -271,6 +271,20 @@ def is_trusted_official_domain(raw_url: str) -> bool:
         if parsed.port not in {None, 80, 443}:
             return False
         host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")
+        try:
+            ipaddress.ip_address(host)
+            return False
+        except ValueError:
+            labels = host.split(".")
+            if (
+                len(host) > 253
+                or not labels
+                or any(
+                    not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                    for label in labels
+                )
+            ):
+                return False
         extracted = tldextract.extract(host)
         registered_domain = (
             f"{extracted.domain}.{extracted.suffix}".lower()
