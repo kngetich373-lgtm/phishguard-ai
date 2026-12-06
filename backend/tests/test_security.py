@@ -527,7 +527,22 @@ class SecurityTests(unittest.TestCase):
             401,
         )
 
-        new_owner_auth = {"Authorization": f"Bearer {member['access_token']}"}
+        self.assertEqual(
+            self.client.get(
+                "/api/auth/me",
+                headers={"Authorization": f"Bearer {member['access_token']}"},
+            ).status_code,
+            401,
+        )
+        new_owner_login = self.client.post(
+            "/api/auth/login",
+            json={
+                "email": member["user"]["email"],
+                "password": "a-strong-test-password",
+            },
+        )
+        self.assertEqual(new_owner_login.status_code, 200, new_owner_login.text)
+        new_owner_auth = {"Authorization": f"Bearer {new_owner_login.json()['access_token']}"}
         team = self.client.get("/api/team/me", headers=new_owner_auth)
         self.assertEqual(team.status_code, 200, team.text)
         roles = {item["email"]: item["team_role"] for item in team.json()["members"]}
