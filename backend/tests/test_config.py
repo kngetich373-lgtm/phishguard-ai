@@ -104,5 +104,12 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.port, 8124)
 
 
+    def test_metrics_are_disabled_by_default_and_require_a_strong_token(self):
+        self.assertFalse(self.settings().metrics_enabled)
+        enabled = self.settings(metrics_enabled=True, metrics_token="m" * 32)
+        self.assertTrue(enabled.metrics_enabled)
+        with self.assertRaisesRegex(ValidationError, "METRICS_TOKEN must be at least 32 characters"):
+            self.settings(metrics_enabled=True, metrics_token="too-short")
+
 if __name__ == "__main__":
     unittest.main()
