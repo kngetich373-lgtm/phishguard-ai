@@ -3,7 +3,7 @@ import json
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -19,7 +19,11 @@ async def summary(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    owner_filter = Scan.owner_id == current_user.id
+    owner_filter = (
+        or_(Scan.owner_id == current_user.id, Scan.team_id == current_user.team_id)
+        if current_user.team_id
+        else Scan.owner_id == current_user.id
+    )
     total = (await db.execute(select(func.count(Scan.id)).where(owner_filter))).scalar_one()
 
     counts = {}
@@ -71,7 +75,11 @@ async def history(
     limit = min(max(limit, 1), 100)
     result = await db.execute(
         select(Scan)
-        .where(Scan.owner_id == current_user.id)
+        .where(
+            or_(Scan.owner_id == current_user.id, Scan.team_id == current_user.team_id)
+            if current_user.team_id
+            else Scan.owner_id == current_user.id
+        )
         .order_by(Scan.created_at.desc())
         .limit(limit)
     )
