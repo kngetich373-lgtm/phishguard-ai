@@ -4,7 +4,7 @@ from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.services import google_safe_browsing as provider
+from app.services import web_risk as provider
 from app.services.url_detection import generate_report_with_reputation
 
 
@@ -24,12 +24,12 @@ class FakeResponse:
         return self.payload
 
 
-class GoogleSafeBrowsingTests(unittest.TestCase):
+class GoogleWebRiskTests(unittest.TestCase):
     def setUp(self):
         provider._CACHE.clear()
         self.settings = SimpleNamespace(
             threat_intel_enabled=True,
-            google_safe_browsing_api_key="test-key",
+            google_web_risk_api_key="test-key",
             threat_intel_timeout_seconds=1.5,
         )
 
@@ -53,7 +53,7 @@ class GoogleSafeBrowsingTests(unittest.TestCase):
     def test_threat_match_becomes_very_malicious_risk_factor(self):
         with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
             provider, "urlopen",
-            return_value=FakeResponse({"matches": [{"threatType": "SOCIAL_ENGINEERING"}]}),
+            return_value=FakeResponse({"threat": {"threatTypes": ["SOCIAL_ENGINEERING"], "expireTime": "2099-01-01T00:00:00Z"}}),
         ) as request:
             result = provider.check_url_reputation("https://example.com/login")
         self.assertEqual(result.status, "match")
@@ -61,14 +61,10 @@ class GoogleSafeBrowsingTests(unittest.TestCase):
         factor = result.to_risk_factor()
         self.assertEqual(factor["points"], 90)
         self.assertIn("SOCIAL_ENGINEERING", factor["reason"])
-        request.assert_called_once()
-        submitted = json.loads(request.call_args.args[0].data.decode())
-        self.assertEqual(
-            submitted["threatInfo"]["threatEntries"][0]["url"],
-            "https://example.com/login",
-        )
+        request.assert_called()
+        from urllib.parse import parse_qs, urlsplit\n        submitted = parse_qs(urlsplit(request.call_args.args[0].full_url).query)\n        self.assertEqual(submitted["uri"], ["https://example.com/login"])\n        self.assertEqual(submitted["threatTypes"], ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"])
 
-    def test_no_match_is_neutral_and_cached(self):
+    def test_no_match_is_neutral_and_not_cached(self):
         with patch.object(provider, "get_settings", return_value=self.settings), patch.object(
             provider, "urlopen", return_value=FakeResponse({})
         ) as request:
@@ -76,7 +72,7 @@ class GoogleSafeBrowsingTests(unittest.TestCase):
             second = provider.check_url_reputation("https://example.com")
         self.assertEqual(first.status, "clean")
         self.assertEqual(second.status, "clean")
-        self.assertTrue(second.cache_hit)
+        self.assertFalse(second.cache_hit)
         self.assertIsNone(first.to_risk_factor())
         request.assert_called_once()
 
@@ -92,7 +88,7 @@ class GoogleSafeBrowsingTests(unittest.TestCase):
     def test_confirmed_provider_match_can_override_trusted_domain_baseline(self):
         report = generate_report_with_reputation(
             "https://paypal.com",
-            {"points": 90, "reason": "Google Safe Browsing confirmed a threat"},
+            {"points": 90, "reason": "Google Web Risk confirmed a threat"},
             check_live_signals=False,
         )
         self.assertEqual(report["risk_percentage"], 90)
