@@ -116,6 +116,7 @@ async def scan_url(
         risk_score=score,
         reasons_json=json.dumps(reasons),
         owner_id=current_user.id if current_user else None,
+        team_id=current_user.team_id if current_user else None,
     )
     db.add(scan)
     await db.commit()
