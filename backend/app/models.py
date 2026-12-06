@@ -167,7 +167,7 @@ class MfaRecoveryCode(Base):
     __tablename__ = "mfa_recovery_codes"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=gen_uuid)
-    code_hash: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     owner_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
