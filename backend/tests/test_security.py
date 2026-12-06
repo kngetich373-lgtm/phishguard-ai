@@ -221,7 +221,7 @@ class SecurityTests(unittest.TestCase):
         sent = {}
 
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = re.search(r"token=([^\s]+)", body).group(1)
+            sent["token"] = body.split("token=", 1)[1].split()[0]
 
         with patch("app.routers.auth.deliver_account_email", capture_email):
             requested = self.client.post(
@@ -262,7 +262,7 @@ class SecurityTests(unittest.TestCase):
         sent = {}
 
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = re.search(r"token=([^\s]+)", body).group(1)
+            sent["token"] = body.split("token=", 1)[1].split()[0]
 
         with (
             patch("app.routers.auth.settings.email_verification_required", True),
