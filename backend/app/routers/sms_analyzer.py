@@ -9,7 +9,7 @@ from app.schemas import SMSScanRequest, ScanResult
 from app.services.sms_detection import score_sms
 from app.services.scoring import classify
 from app.services.websocket_manager import manager
-from app.auth import get_scan_user
+from app.auth import get_scan_user, require_scan_permission
 from app.models import User
 
 router = APIRouter(prefix="/api/scan/sms", tags=["sms-analyzer"])
@@ -21,6 +21,7 @@ async def scan_sms(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(get_scan_user),
 ):
+    require_scan_permission(current_user)
     score, reasons = score_sms(payload.message, payload.sender)
     verdict = classify(score)
 
