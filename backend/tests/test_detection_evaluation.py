@@ -85,7 +85,7 @@ class DetectionEvaluationTests(unittest.TestCase):
             path.write_text("address,class\nhttps://example.test,legitimate\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "label column"):
                 evaluate_csv(path)
-            path.write_text("url,label\\nhttps://example.test,legitimate\\n", encoding="utf-8")
+            path.write_text("url,label\nhttps://example.test,legitimate\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "sms dataset must contain columns"):
                 evaluate_csv(path, scan_type="sms")
 
