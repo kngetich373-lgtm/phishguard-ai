@@ -7,6 +7,7 @@ import RiskGauge from "../components/RiskGauge";
 export default function SmsAnalyzer() {
   const [message, setMessage] = useState("");
   const [sender, setSender] = useState("");
+  const [shareWithGoogleWebRisk, setShareWithGoogleWebRisk] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -18,7 +19,7 @@ export default function SmsAnalyzer() {
     setError("");
     setResult(null);
     try {
-      const res = await scanSms(message.trim(), sender.trim() || undefined);
+      const res = await scanSms(message.trim(), sender.trim() || undefined, shareWithGoogleWebRisk);
       setResult(res.data);
     } catch {
       setError("Couldn't analyze that message. Please try again.");
@@ -44,17 +45,21 @@ export default function SmsAnalyzer() {
             placeholder="Your account has been suspended. Verify now at bit.ly/..."
             className="w-full border border-line rounded-md px-3.5 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand resize-none"
           />
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <input
               value={sender}
               onChange={(e) => setSender(e.target.value)}
               placeholder="Sender number (optional)"
-              className="flex-1 border border-line rounded-md px-3.5 py-2.5 text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
+              className="flex-1 min-w-0 border border-line rounded-md px-3.5 py-2.5 text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
             />
             <Button type="submit" disabled={loading}>
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Analyze message"}
             </Button>
           </div>
+          <label className="flex items-start gap-2 text-xs text-ink/55">
+            <input type="checkbox" checked={shareWithGoogleWebRisk} onChange={(e) => setShareWithGoogleWebRisk(e.target.checked)} className="mt-0.5 accent-emerald-600" />
+            <span>Optional: send links found in this message to Google Web Risk for a reputation check. Only extracted URLs are shared, not the message or sender.</span>
+          </label>
         </form>
       </Card>
 
