@@ -81,7 +81,6 @@ export const logoutUser = (refreshToken) => {
 export const scanUrl = (url) => client.post("/scan/url", { url });
 export const scanSms = (message, sender) => client.post("/scan/sms", { message, sender });
 export const scanEmail = (subject, body, sender) => client.post("/scan/email", { subject, body, sender });
-export const gmailStatus = () => client.get("/scan/email/gmail/status");
 
 // ---- Alerts ----
 export const fetchAlerts = () => client.get("/alerts");
