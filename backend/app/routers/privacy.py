@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user, verify_password
 from app.database import get_db
-from app.models import Alert, Scan, User
+from app.models import Alert, ApiKey, Scan, User
 from app.schemas import AccountDeletionRequest, MessageResponse
 from app.routers.auth import _consume_totp_code
 from app.services.account_deletion import AccountDeletionConflict, delete_account_data
@@ -40,6 +40,10 @@ async def export_personal_data(
         select(Alert).where(Alert.owner_id == current_user.id).order_by(Alert.created_at.asc())
     )
     alerts = alert_result.scalars().all()
+    key_result = await db.execute(
+        select(ApiKey).where(ApiKey.owner_id == current_user.id).order_by(ApiKey.created_at.asc())
+    )
+    api_keys = key_result.scalars().all()
 
     return {
         "export_version": 1,
@@ -63,6 +67,16 @@ async def export_personal_data(
                 "created_at": _iso(scan.created_at),
             }
             for scan in scans
+        ],
+        "api_keys": [
+            {
+                "id": key.id,
+                "prefix": key.key_prefix,
+                "label": key.label,
+                "active": key.active,
+                "created_at": _iso(key.created_at),
+            }
+            for key in api_keys
         ],
         "alerts": [
             {
