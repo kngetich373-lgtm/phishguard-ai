@@ -638,6 +638,8 @@ def score_url(raw_url: str, check_domain_age: bool = True) -> tuple[float, list[
 
 
 def classify_score(score: float) -> str:
+    if score >= 85:
+        return "very_malicious"
     if score >= 65:
         return "malicious"
     if score >= 30:
