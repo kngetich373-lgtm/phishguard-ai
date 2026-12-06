@@ -183,6 +183,10 @@ Validate the resolved configuration with
 `docker compose -f docker-compose.production.yml up -d --build`.
 
 The frontend container listens on port 8080 and should sit behind a trusted
-TLS-terminating reverse proxy or managed load balancer. Do not expose the
-backend, PostgreSQL, or Redis ports publicly. Configure automated encrypted
-database backups and test restoration before accepting production data.
+TLS-terminating reverse proxy or managed load balancer. The production Compose
+network gives the frontend a fixed private IP, and Uvicorn trusts forwarded
+client-IP headers only from that proxy. If the default `172.30.0.0/24` subnet
+conflicts with your network, change `APP_NETWORK_SUBNET` and
+`FRONTEND_CONTAINER_IP` together in `.env`. Do not expose the backend,
+PostgreSQL, or Redis ports publicly. Configure automated encrypted database
+backups and test restoration before accepting production data.
