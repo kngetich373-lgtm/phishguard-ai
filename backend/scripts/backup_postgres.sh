@@ -39,8 +39,8 @@ trap - EXIT
 chmod 600 "$output"
 sha256sum "$output" > "$output.sha256"
 chmod 600 "$output.sha256"
-find "$BACKUP_DIR" -maxdepth 1 -type f \\( -name 'phishguard-*.dump' -o -name 'phishguard-*.dump.age' \\) -mtime "+$BACKUP_RETENTION_DAYS" -delete
-find "$BACKUP_DIR" -maxdepth 1 -type f \\( -name 'phishguard-*.dump.sha256' -o -name 'phishguard-*.dump.age.sha256' \\) -mtime "+$BACKUP_RETENTION_DAYS" -delete
+find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'phishguard-*.dump' -o -name 'phishguard-*.dump.age' \) -mtime "+$BACKUP_RETENTION_DAYS" -delete
+find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'phishguard-*.dump.sha256' -o -name 'phishguard-*.dump.age.sha256' \) -mtime "+$BACKUP_RETENTION_DAYS" -delete
 
 echo "Backup created: $output"
 echo "Checksum created: $output.sha256"
