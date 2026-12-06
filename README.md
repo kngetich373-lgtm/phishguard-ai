@@ -165,6 +165,19 @@ things are intentionally left as documented next steps rather than guessed at:
 URL risk scores are 0–100 and classified: **exactly 0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe. Official-domain allowlisting is exact registrable-domain matching; lookalike domains and deceptive subdomains are not trusted.
 
 
+## Privacy controls and data retention
+
+Authenticated users can export their personal account profile, scan history, and alerts as JSON with `GET /api/privacy/export`, or permanently delete their personal scan history and associated alerts with `DELETE /api/privacy/scans`. These operations do not delete the account or other team members' records. Team administrators should review the impact of deleting scans they created that are visible to their team.
+
+Set `SCAN_RETENTION_DAYS` to a value from 1 to 3650 to enable automatic age-based deletion of scan records and their related alerts. The default `0` disables automatic scan deletion. Run the cleanup command from `backend/`:
+
+```bash
+python scripts/retention_cleanup.py              # dry run
+python scripts/retention_cleanup.py --execute    # apply deletion
+```
+
+Schedule the `--execute` command using your deployment's trusted scheduler only after choosing a retention period that matches your legal and product requirements. Expired one-time tokens, expired/revoked refresh tokens, and expired revoked-access-token records are cleaned on each execution even when scan retention is disabled. Configure backups separately; retention cleanup does not purge historical backups.
+
 ## Detection evaluation
 
 Run the deterministic, offline URL-scanner evaluation against a labelled CSV (`url,label`, with labels `legitimate` or `phishing`):
