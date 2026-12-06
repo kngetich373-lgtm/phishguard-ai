@@ -3,6 +3,11 @@ set -Eeuo pipefail
 umask 077
 
 : "${DATABASE_URL:?DATABASE_URL must be set}"
+case "$DATABASE_URL" in
+  postgresql+asyncpg://*) PG_DUMP_DATABASE_URL="postgresql://${DATABASE_URL#postgresql+asyncpg://}" ;;
+  postgresql://*|postgres://*) PG_DUMP_DATABASE_URL="$DATABASE_URL" ;;
+  *) echo "DATABASE_URL must be a PostgreSQL URL" >&2; exit 2 ;;
+esac
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
 mkdir -p "$BACKUP_DIR"
@@ -21,14 +26,14 @@ if [[ -n "${AGE_RECIPIENT:-}" ]]; then
   output="$base.dump.age"
   temp_output="$output.tmp"
   trap 'rm -f "$temp_output"' EXIT
-  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" | age -r "$AGE_RECIPIENT" -o "$temp_output"
+  pg_dump --format=custom --no-owner --no-acl "$PG_DUMP_DATABASE_URL" | age -r "$AGE_RECIPIENT" -o "$temp_output"
   mv "$temp_output" "$output"
 elif [[ "${ALLOW_UNENCRYPTED_BACKUP:-false}" == "true" ]]; then
   echo "WARNING: creating an unencrypted database backup; store only on encrypted storage." >&2
   output="$base.dump"
   temp_output="$output.tmp"
   trap 'rm -f "$temp_output"' EXIT
-  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$temp_output"
+  pg_dump --format=custom --no-owner --no-acl "$PG_DUMP_DATABASE_URL" --file "$temp_output"
   mv "$temp_output" "$output"
 else
   echo "Set AGE_RECIPIENT for encrypted backups, or explicitly set ALLOW_UNENCRYPTED_BACKUP=true." >&2
