@@ -19,16 +19,23 @@ base="$BACKUP_DIR/phishguard-$stamp"
 if [[ -n "${AGE_RECIPIENT:-}" ]]; then
   command -v age >/dev/null || { echo "age is required when AGE_RECIPIENT is set" >&2; exit 2; }
   output="$base.dump.age"
-  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" | age -r "$AGE_RECIPIENT" -o "$output"
+  temp_output="$output.tmp"
+  trap 'rm -f "$temp_output"' EXIT
+  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" | age -r "$AGE_RECIPIENT" -o "$temp_output"
+  mv "$temp_output" "$output"
 elif [[ "${ALLOW_UNENCRYPTED_BACKUP:-false}" == "true" ]]; then
   echo "WARNING: creating an unencrypted database backup; store only on encrypted storage." >&2
   output="$base.dump"
-  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$output"
+  temp_output="$output.tmp"
+  trap 'rm -f "$temp_output"' EXIT
+  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$temp_output"
+  mv "$temp_output" "$output"
 else
   echo "Set AGE_RECIPIENT for encrypted backups, or explicitly set ALLOW_UNENCRYPTED_BACKUP=true." >&2
   exit 2
 fi
 
+trap - EXIT
 chmod 600 "$output"
 sha256sum "$output" > "$output.sha256"
 chmod 600 "$output.sha256"
