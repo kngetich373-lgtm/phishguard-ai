@@ -544,6 +544,36 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(denied.status_code, 403)
 
+    def test_team_invitation_is_email_verified_and_single_use(self):
+        _, owner = self.register(team_name="Invitation Security")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        sent = {}
+
+        async def capture_email(_recipient, _subject, body):
+            sent["token"] = re.search(r"token=([^\\s]+)", body).group(1)
+
+        with patch("app.routers.team.deliver_account_email", capture_email):
+            invitation = self.client.post(
+                "/api/team/invite",
+                headers=owner_auth,
+                json={"email": f"{secrets.token_hex(6)}@example.com", "full_name": "New Member"},
+            )
+        self.assertEqual(invitation.status_code, 200, invitation.text)
+        self.assertNotIn("access_token", invitation.json())
+        self.assertNotIn("refresh_token", invitation.json())
+
+        accepted = self.client.post(
+            "/api/team/invite/accept",
+            json={"token": sent["token"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        self.assertTrue(accepted.json()["user"]["team_id"])
+        reused = self.client.post(
+            "/api/team/invite/accept",
+            json={"token": sent["token"], "password": "another-strong-password"},
+        )
+        self.assertEqual(reused.status_code, 400)
+
     def test_team_invitation_requires_team_admin(self):
         _, owner = self.register(team_name="Red Team")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
