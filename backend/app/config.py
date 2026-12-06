@@ -1,4 +1,5 @@
 """Validated application settings loaded from the project-root .env file."""
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +23,7 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
     log_level: str = "INFO"
+    forwarded_allow_ips: str = "127.0.0.1,::1"
 
     secret_key: str = Field(default="", repr=False)
     access_token_expire_minutes: int = Field(default=60, gt=0)
@@ -100,6 +102,22 @@ class Settings(BaseSettings):
             raise ValueError("APP_ENV must be development, test, or production")
         if self.log_level not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
             raise ValueError("LOG_LEVEL must be one of CRITICAL, ERROR, WARNING, INFO, or DEBUG")
+        trusted_proxies = [
+            item.strip()
+            for item in self.forwarded_allow_ips.split(",")
+            if item.strip()
+        ]
+        if not trusted_proxies:
+            raise ValueError("FORWARDED_ALLOW_IPS must contain explicit trusted proxy IPs or networks")
+        for trusted_proxy in trusted_proxies:
+            if trusted_proxy == "*":
+                raise ValueError("FORWARDED_ALLOW_IPS must not use a wildcard")
+            try:
+                ipaddress.ip_network(trusted_proxy, strict=False)
+            except ValueError:
+                raise ValueError(
+                    "FORWARDED_ALLOW_IPS entries must be valid IP addresses or CIDR networks"
+                ) from None
         if self.algorithm not in {"HS256", "HS384", "HS512"}:
             raise ValueError("JWT_ALGORITHM must be HS256, HS384, or HS512")
         if bool(self.google_client_id) != bool(self.google_client_secret):
