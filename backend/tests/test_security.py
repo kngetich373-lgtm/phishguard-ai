@@ -60,7 +60,7 @@ class SecurityTests(unittest.TestCase):
         sent = {}
 
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = re.search(r"token=([^\\s]+)", body).group(1)
+            sent["token"] = re.search(r"token=([^\s]+)", body).group(1)
 
         email = f"{secrets.token_hex(6)}@example.com"
         with patch("app.routers.team.deliver_account_email", capture_email):
@@ -550,7 +550,7 @@ class SecurityTests(unittest.TestCase):
         sent = {}
 
         async def capture_email(_recipient, _subject, body):
-            sent["token"] = re.search(r"token=([^\\s]+)", body).group(1)
+            sent["token"] = re.search(r"token=([^\s]+)", body).group(1)
 
         with patch("app.routers.team.deliver_account_email", capture_email):
             invitation = self.client.post(
