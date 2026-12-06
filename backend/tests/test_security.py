@@ -619,12 +619,18 @@ class SecurityTests(unittest.TestCase):
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
         _, first = self.invite_and_accept(owner_auth, "First Member")
         _, second = self.invite_and_accept(owner_auth, "Second Member")
-        promote = self.client.patch(
+        promote_first = self.client.patch(
             f"/api/team/members/{first['user']['id']}/role",
             headers=owner_auth,
             json={"role": "admin"},
         )
-        self.assertEqual(promote.status_code, 200, promote.text)
+        promote_second = self.client.patch(
+            f"/api/team/members/{second['user']['id']}/role",
+            headers=owner_auth,
+            json={"role": "admin"},
+        )
+        self.assertEqual(promote_first.status_code, 200, promote_first.text)
+        self.assertEqual(promote_second.status_code, 200, promote_second.text)
 
         admin_login = self.client.post(
             "/api/auth/login",
@@ -635,15 +641,22 @@ class SecurityTests(unittest.TestCase):
         denied = self.client.patch(
             f"/api/team/members/{second['user']['id']}/role",
             headers=admin_auth,
-            json={"role": "admin"},
+            json={"role": "analyst"},
         )
         self.assertEqual(denied.status_code, 403)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{second['user']['id']}",
+                headers=admin_auth,
+            ).status_code,
+            403,
+        )
         self.assertEqual(
             self.client.delete(
                 f"/api/team/members/{first['user']['id']}",
                 headers=owner_auth,
             ).status_code,
-            403,
+            204,
         )
 
     def test_team_invitation_requires_team_admin(self):
