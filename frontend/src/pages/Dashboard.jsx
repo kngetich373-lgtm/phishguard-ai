@@ -17,7 +17,7 @@ import { fetchSummary } from "../api/client";
    ink/60    #8FA39A   -- secondary text
 ------------------------------------------------------------------ */
 
-const COLORS = { safe: "#10B981", suspicious: "#D9A441", malicious: "#E5484D" };
+const COLORS = { safe: "#12A66A", suspicious: "#D99A27", malicious: "#D64545", very_malicious: "#8B1E3F" };
 
 function useCountUp(target, duration = 900) {
   const [value, setValue] = useState(0);
@@ -71,7 +71,9 @@ function VerdictBadge({ verdict }) {
   const map = {
     safe: { label: "Safe", cls: "text-[#10B981] bg-[#10B981]/10 border-[#10B981]/25" },
     suspicious: { label: "Suspicious", cls: "text-[#D9A441] bg-[#D9A441]/10 border-[#D9A441]/25" },
-    malicious: { label: "Malicious", cls: "text-[#E5484D] bg-[#E5484D]/10 border-[#E5484D]/25" },
+    malicious: { label: "Malicious", cls: "text-[#D64545] bg-[#D64545]/10 border-[#D64545]/25" },
+    very_malicious: { label: "Very Malicious", cls: "text-[#8B1E3F] bg-[#8B1E3F]/10 border-[#8B1E3F]/25" },
+    "very malicious": { label: "Very Malicious", cls: "text-[#8B1E3F] bg-[#8B1E3F]/10 border-[#8B1E3F]/25" },
   };
   const v = map[verdict] || map.safe;
   return (
@@ -115,9 +117,10 @@ export default function Dashboard() {
   }
 
   const pieData = [
-    { name: "Safe", value: summary.safe_count, key: "safe" },
-    { name: "Suspicious", value: summary.suspicious_count, key: "suspicious" },
-    { name: "Malicious", value: summary.malicious_count, key: "malicious" },
+    { name: "Safe", value: summary.safe_count ?? 0, key: "safe" },
+    { name: "Suspicious", value: summary.suspicious_count ?? 0, key: "suspicious" },
+    { name: "Malicious", value: summary.malicious_count ?? 0, key: "malicious" },
+    { name: "Very Malicious", value: summary.very_malicious_count ?? 0, key: "very_malicious" },
   ];
 
   const typeData = Object.entries(summary.scans_by_type).map(([type, count]) => ({ type, count }));
@@ -135,7 +138,7 @@ export default function Dashboard() {
       />
       <div className="pointer-events-none fixed -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-emerald-500/[0.07] blur-[120px] rounded-full" />
 
-      <div className="max-w-6xl mx-auto px-8 py-12 relative">
+      <div className="relative mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
         {/* Header with signature radar-sweep mark */}
         <div className="flex items-center gap-3 mb-1">
           <div className="relative w-9 h-9 flex items-center justify-center">
@@ -160,15 +163,16 @@ export default function Dashboard() {
           Monitor phishing threats detected across your organization.
         </p>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          <Stat label="Total scans" value={summary.total_scans} icon={Activity} delay={0} />
-          <Stat label="Safe" value={summary.safe_count} accent="text-[#10B981]" icon={ShieldCheck} delay={80} />
-          <Stat label="Suspicious" value={summary.suspicious_count} accent="text-[#D9A441]" icon={ShieldAlert} delay={160} />
-          <Stat label="Malicious" value={summary.malicious_count} accent="text-[#E5484D]" icon={ShieldX} delay={240} />
+        <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+          <Stat label="Total scans" value={summary.total_scans ?? 0} icon={Activity} delay={0} />
+          <Stat label="Safe" value={summary.safe_count ?? 0} accent="text-[#12A66A]" icon={ShieldCheck} delay={80} />
+          <Stat label="Suspicious" value={summary.suspicious_count ?? 0} accent="text-[#D99A27]" icon={ShieldAlert} delay={160} />
+          <Stat label="Malicious" value={summary.malicious_count ?? 0} accent="text-[#D64545]" icon={ShieldX} delay={240} />
+          <Stat label="Very malicious" value={summary.very_malicious_count ?? 0} accent="text-[#8B1E3F]" icon={ShieldX} delay={320} />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          <Card className="p-6" delay={320}>
+        <div className="mb-8 grid min-w-0 grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+          <Card className="min-w-0 p-4 sm:p-6" delay={320}>
             <p className="text-[13px] font-semibold text-[#8FA39A] mb-4 tracking-wide uppercase">Verdict breakdown</p>
             <ResponsiveContainer width="100%" height={220}>
               <PieChart>
@@ -182,7 +186,7 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </Card>
 
-          <Card className="p-6" delay={400}>
+          <Card className="min-w-0 p-4 sm:p-6" delay={400}>
             <p className="text-[13px] font-semibold text-[#8FA39A] mb-4 tracking-wide uppercase">Scans by channel</p>
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={typeData}>
@@ -196,7 +200,7 @@ export default function Dashboard() {
           </Card>
         </div>
 
-        <Card className="p-6" delay={480}>
+        <Card className="min-w-0 p-4 sm:p-6" delay={480}>
           <p className="text-[13px] font-semibold text-[#8FA39A] mb-4 tracking-wide uppercase">Recent scans</p>
           <div>
             {summary.recent_scans.length === 0 && (
