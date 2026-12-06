@@ -162,7 +162,7 @@ things are intentionally left as documented next steps rather than guessed at:
 | Delivery/shipping spoof | | ✅ | |
 | Attachment lures | | | ✅ |
 
-Every scan is scored 0–100 and classified: **0–29 Safe · 30–64 Suspicious · 65–84 Malicious · 85–100 Very Malicious.**
+Every scan is scored 0–100 and classified: **0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe.
 
 
 ## Production deployment
