@@ -132,6 +132,12 @@ export default function Login() {
               </button>
             </div>
 
+            <div className="flex justify-end -mt-2">
+              <Link to="/forgot-password" className="text-[12px] text-emerald-400/80 hover:text-emerald-300 transition-colors">
+                Forgot password?
+              </Link>
+            </div>
+
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2.5">
                 <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
