@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { fetchMe } from "../api/client";
+import { fetchMe, logoutUser } from "../api/client";
 
 const AuthContext = createContext(null);
 
@@ -17,16 +17,25 @@ export function AuthProvider({ children }) {
       .then((res) => setUser(res.data))
       .catch(() => {
         localStorage.removeItem("pg_token");
+        localStorage.removeItem("pg_refresh_token");
       })
       .finally(() => setLoading(false));
   }, []);
 
-  const login = (token, userData) => {
+  const login = (token, userData, refreshToken) => {
     localStorage.setItem("pg_token", token);
+    if (refreshToken) localStorage.setItem("pg_refresh_token", refreshToken);
     setUser(userData);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const refreshToken = localStorage.getItem("pg_refresh_token");
+    try {
+      await logoutUser(refreshToken);
+    } catch (error) {
+      console.error("Could not revoke the server session during logout", error);
+    }
+    localStorage.removeItem("pg_refresh_token");
     localStorage.removeItem("pg_token");
     setUser(null);
   };

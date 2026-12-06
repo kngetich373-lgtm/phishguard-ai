@@ -14,7 +14,11 @@ export default function Alerts() {
     const protocol = window.location.protocol === "https:" ? "wss" : "ws";
     // In dev, Vite proxies /api but not raw ws upgrades on a different path reliably,
     // so we connect straight to the backend port for the socket.
-    const wsUrl = `${protocol}://${window.location.hostname}:8000/api/alerts/ws`;
+    const token = localStorage.getItem("pg_token");
+    const host = import.meta.env.DEV
+      ? `${window.location.hostname}:8000`
+      : window.location.host;
+    const wsUrl = `${protocol}://${host}/api/alerts/ws?token=${encodeURIComponent(token || "")}`;
 
     try {
       const ws = new WebSocket(wsUrl);

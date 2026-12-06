@@ -2,6 +2,7 @@ const VERDICT_STYLES = {
   safe: { color: "#1E6F5C", label: "Safe" },
   suspicious: { color: "#B7791F", label: "Suspicious" },
   malicious: { color: "#B42318", label: "Malicious" },
+  inconclusive: { color: "#6B7280", label: "Inconclusive" },
 };
 
 export default function RiskGauge({ score, verdict }) {

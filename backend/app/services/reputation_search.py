@@ -26,9 +26,10 @@ Anti-hallucination / anti-defamation design:
 from __future__ import annotations
 
 import json
-import os
 import time
 from dataclasses import dataclass, field
+
+from app.config import get_settings
 
 try:
     import anthropic
@@ -114,7 +115,7 @@ def search_scam_reports(
             error="`anthropic` package not installed (`pip install anthropic`)",
         )
 
-    key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    key = api_key or get_settings().anthropic_api_key
     if not key:
         return ReputationResult(
             domain=domain, verdict="insufficient_evidence", confidence=0,

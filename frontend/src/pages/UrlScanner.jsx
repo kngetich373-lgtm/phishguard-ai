@@ -63,6 +63,18 @@ export default function UrlScanner() {
                 <VerdictBadge verdict={result.verdict} />
               </div>
               <p className="font-mono text-[13px] text-ink/70 break-all mb-4">{result.input_value}</p>
+              {(result.degraded || result.confidence) && (
+                <div className="mb-4 rounded-md border border-line bg-ink/[0.02] p-3 text-[12.5px] text-ink/70">
+                  <p><strong>Confidence:</strong> {result.confidence || "low"}{result.confidence_score != null ? ` (${Math.round(result.confidence_score * 100)}%)` : ""}</p>
+                  {result.confidence_interpretation && <p className="mt-1">{result.confidence_interpretation}</p>}
+                  {result.operating_mode && <p className="mt-1"><strong>Scan mode:</strong> {result.operating_mode}</p>}
+                  {result.ml_prediction && <p className="mt-1"><strong>ML prediction:</strong> {result.ml_prediction} ({result.ml_probability != null ? `${Math.round(result.ml_probability * 100)}%` : "probability unavailable"})</p>}
+                  {result.ml_model && <p className="mt-1"><strong>Model:</strong> {result.ml_model} {result.ml_model_version ? `v${result.ml_model_version}` : ""}</p>}
+                  {result.degraded && (
+                    <p className="mt-1 text-caution"><strong>Degraded scan:</strong> unavailable signals include {result.unavailable_signals?.join(", ") || "live network intelligence"}.</p>
+                  )}
+                </div>
+              )}
               <p className="text-[12.5px] font-semibold text-ink/45 tracking-wide mb-2">WHY THIS VERDICT</p>
               <ul className="space-y-1.5">
                 {result.reasons.map((r, i) => (

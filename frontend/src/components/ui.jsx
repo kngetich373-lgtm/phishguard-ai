@@ -10,6 +10,7 @@ const VERDICT_MAP = {
   safe: "bg-signal-soft text-signal",
   suspicious: "bg-caution-soft text-caution",
   malicious: "bg-danger-soft text-danger",
+  inconclusive: "bg-ink/[0.08] text-ink/70",
 };
 
 export function VerdictBadge({ verdict }) {

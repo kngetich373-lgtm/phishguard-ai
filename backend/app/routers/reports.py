@@ -1,7 +1,8 @@
+import hashlib
 import json
 import secrets
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,20 +15,30 @@ router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 
 @router.get("/summary", response_model=ReportSummary)
-async def summary(db: AsyncSession = Depends(get_db)):
-    total = (await db.execute(select(func.count(Scan.id)))).scalar_one()
+async def summary(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    owner_filter = Scan.owner_id == current_user.id
+    total = (await db.execute(select(func.count(Scan.id)).where(owner_filter))).scalar_one()
 
     counts = {}
     for verdict in Verdict:
-        c = (await db.execute(select(func.count(Scan.id)).where(Scan.verdict == verdict))).scalar_one()
+        c = (await db.execute(
+            select(func.count(Scan.id)).where(owner_filter, Scan.verdict == verdict)
+        )).scalar_one()
         counts[verdict.value] = c
 
     by_type = {}
-    result = await db.execute(select(Scan.scan_type, func.count(Scan.id)).group_by(Scan.scan_type))
+    result = await db.execute(
+        select(Scan.scan_type, func.count(Scan.id)).where(owner_filter).group_by(Scan.scan_type)
+    )
     for scan_type, c in result.all():
         by_type[scan_type.value] = c
 
-    recent_result = await db.execute(select(Scan).order_by(Scan.created_at.desc()).limit(10))
+    recent_result = await db.execute(
+        select(Scan).where(owner_filter).order_by(Scan.created_at.desc()).limit(10)
+    )
     recent_scans = [
         ScanResult(
             id=s.id,
@@ -52,8 +63,18 @@ async def summary(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/history", response_model=list[ScanResult])
-async def history(db: AsyncSession = Depends(get_db), limit: int = 100):
-    result = await db.execute(select(Scan).order_by(Scan.created_at.desc()).limit(limit))
+async def history(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = 100,
+):
+    limit = min(max(limit, 1), 100)
+    result = await db.execute(
+        select(Scan)
+        .where(Scan.owner_id == current_user.id)
+        .order_by(Scan.created_at.desc())
+        .limit(limit)
+    )
     return [
         ScanResult(
             id=s.id,
@@ -73,7 +94,17 @@ async def list_api_keys(
     db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
     result = await db.execute(select(ApiKey).where(ApiKey.owner_id == current_user.id))
-    return result.scalars().all()
+    keys = result.scalars().all()
+    return [
+        ApiKeyOut(
+            id=key.id,
+            key=f"{key.key_prefix or 'pg_live'}...",
+            label=key.label,
+            active=key.active,
+            created_at=key.created_at,
+        )
+        for key in keys
+    ]
 
 
 @router.post("/api-keys", response_model=ApiKeyOut)
@@ -82,8 +113,37 @@ async def create_api_key(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    key = ApiKey(key=f"pg_live_{secrets.token_hex(20)}", label=label, owner_id=current_user.id)
+    raw_key = f"pg_live_{secrets.token_hex(20)}"
+    key = ApiKey(
+        key=hashlib.sha256(raw_key.encode()).hexdigest(),
+        key_hash=hashlib.sha256(raw_key.encode()).hexdigest(),
+        key_prefix=raw_key[:12],
+        label=label,
+        owner_id=current_user.id,
+    )
     db.add(key)
     await db.commit()
     await db.refresh(key)
-    return key
+    return ApiKeyOut(
+        id=key.id,
+        key=raw_key,
+        label=key.label,
+        active=key.active,
+        created_at=key.created_at,
+    )
+
+
+@router.delete("/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_api_key(
+    key_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(ApiKey).where(ApiKey.id == key_id, ApiKey.owner_id == current_user.id)
+    )
+    key = result.scalar_one_or_none()
+    if key is None:
+        raise HTTPException(status_code=404, detail="API key not found")
+    key.active = False
+    await db.commit()

@@ -14,6 +14,7 @@ class UserCreate(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+    mfa_code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
 class UserOut(BaseModel):
@@ -29,13 +30,40 @@ class UserOut(BaseModel):
 
 class Token(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
     user: UserOut
 
 
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=32, max_length=512)
+
+
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class OneTimeTokenRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=512)
+    new_password: str | None = Field(default=None, min_length=12, max_length=256)
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+class MfaSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(pattern=r"^\d{6}$")
+
+
 # ---------- Scanning ----------
 class URLScanRequest(BaseModel):
-    url: str
+    url: str = Field(min_length=1, max_length=2048)
 
 
 class SMSScanRequest(BaseModel):
@@ -57,6 +85,20 @@ class ScanResult(BaseModel):
     risk_score: float
     reasons: list[str]
     created_at: datetime
+    normalized_url: str | None = None
+    risk_category: str | None = None
+    confidence: str | None = None
+    confidence_score: float | None = None
+    confidence_interpretation: str | None = None
+    ml_prediction: str | None = None
+    ml_probability: float | None = None
+    ml_model: str | None = None
+    ml_model_version: str | None = None
+    operating_mode: str | None = None
+    network_status: str | None = None
+    degraded: bool = False
+    scan_duration_ms: int | None = None
+    unavailable_signals: list[str] = Field(default_factory=list)
 
     class Config:
         from_attributes = True

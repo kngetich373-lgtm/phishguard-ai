@@ -19,7 +19,7 @@ export default function Login() {
     setLoading(true);
     try {
       const res = await loginUser(email, password);
-      login(res.data.access_token, res.data.user);
+      login(res.data.access_token, res.data.user, res.data.refresh_token);
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.detail || "Login failed. Check your credentials.");

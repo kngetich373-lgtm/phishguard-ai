@@ -35,7 +35,7 @@ phishguard-ai/
 │   │   │   ├── email_detection.py   Heuristic email risk scoring engine
 │   │   │   ├── scoring.py           Shared score → verdict classification
 │   │   │   └── websocket_manager.py In-memory pub/sub for live alerts
-│   │   └── ml/                   Placeholder for a future trained model
+│   │   └── ml/                   Bundled ML model plus named-feature inference
 │   ├── requirements.txt
 │   ├── .env.example              Copy to .env and fill in real secrets
 │   └── Dockerfile
@@ -55,6 +55,8 @@ phishguard-ai/
 │   └── Dockerfile / nginx.conf
 │
 ├── docker-compose.yml            Runs backend + frontend together
+├── .env.example                  Canonical environment template
+├── ENVIRONMENT_SETUP.md          Environment setup and validation guide
 └── README.md                     You are here
 ```
 
@@ -94,8 +96,10 @@ you keep the `(score: float, reasons: list[str])` return shape.
 cd backend
 python3 -m venv .venv && source .venv/bin/activate      # optional but recommended
 pip install -r requirements.txt
-cp .env.example .env                                     # then edit SECRET_KEY at minimum
-uvicorn app.main:app --reload
+cd ..
+cp .env.example .env                                     # replace the SECRET_KEY placeholder
+cd backend
+python -m app.run
 ```
 Backend runs at `http://localhost:8000`. Interactive API docs: `http://localhost:8000/docs`.
 
@@ -118,7 +122,7 @@ Suite, Team management, and API Access.
 
 ```bash
 cd phishguard-ai
-cp backend/.env.example backend/.env    # edit SECRET_KEY before going to production
+cp .env.example .env                    # replace the SECRET_KEY placeholder
 docker compose up --build
 ```
 - Frontend: `http://localhost`
@@ -134,11 +138,11 @@ docker compose up --build
 This is a real, working full-stack app, not a demo shell — but a few
 things are intentionally left as documented next steps rather than guessed at:
 
-1. **Generate a real `SECRET_KEY`**: `openssl rand -hex 32`, put it in `backend/.env`. Never ship the placeholder.
-2. **Switch to Postgres**: set `DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/phishguard` and add `asyncpg` to `requirements.txt`.
+1. **Generate a real `SECRET_KEY`**: `openssl rand -hex 32`, put it in the root `.env`. Never ship the placeholder.
+2. **Switch to Postgres**: set `APP_ENV=production` and `DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/phishguard` in the root `.env`.
 3. **Gmail integration**: the OAuth flow is scaffolded but not wired to live credentials (that requires *your own* Google Cloud OAuth client — a security/consent-screen decision only you should make). See the detailed inline comment in `backend/app/routers/email_scanner.py`.
 4. **Multi-instance alerts**: the WebSocket manager is in-memory and works great for a single backend process. If you scale to multiple API workers/containers, back it with Redis pub/sub instead (noted in `websocket_manager.py`).
-5. **Threat-intel enrichment**: `.env.example` has placeholders for VirusTotal / Google Safe Browsing API keys — wiring those in would let the URL scanner cross-check against live blocklists in addition to the heuristic engine.
+5. **Threat-intel enrichment**: VirusTotal and Google Safe Browsing are not integrated; the scanners currently use heuristics.
 6. **Rate limiting** on the public API endpoints before opening `API Access` to the internet.
 
 ---

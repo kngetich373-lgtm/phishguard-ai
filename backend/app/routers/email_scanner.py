@@ -10,13 +10,19 @@ from app.schemas import EmailScanRequest, ScanResult
 from app.services.email_detection import score_email
 from app.services.scoring import classify
 from app.services.websocket_manager import manager
+from app.auth import get_scan_user
+from app.models import User
 
 router = APIRouter(prefix="/api/scan/email", tags=["email-scanner"])
 settings = get_settings()
 
 
 @router.post("", response_model=ScanResult)
-async def scan_email(payload: EmailScanRequest, db: AsyncSession = Depends(get_db)):
+async def scan_email(
+    payload: EmailScanRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_scan_user),
+):
     """Score a raw subject/body/sender - paste-in mode, or fed by the Gmail sync below."""
     score, reasons = score_email(payload.subject, payload.body, payload.sender)
     verdict = classify(score)
@@ -27,6 +33,7 @@ async def scan_email(payload: EmailScanRequest, db: AsyncSession = Depends(get_d
         verdict=Verdict(verdict),
         risk_score=score,
         reasons_json=json.dumps(reasons),
+        owner_id=current_user.id if current_user else None,
     )
     db.add(scan)
     await db.commit()
@@ -38,6 +45,7 @@ async def scan_email(payload: EmailScanRequest, db: AsyncSession = Depends(get_d
             message=payload.subject[:120] or payload.body[:120],
             severity=Verdict(verdict),
             scan_id=scan.id,
+            owner_id=current_user.id if current_user else None,
         )
         db.add(alert)
         await db.commit()
@@ -47,6 +55,7 @@ async def scan_email(payload: EmailScanRequest, db: AsyncSession = Depends(get_d
             "message": alert.message,
             "severity": verdict,
             "created_at": alert.created_at.isoformat(),
+            "owner_id": alert.owner_id,
         })
 
     return ScanResult(

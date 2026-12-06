@@ -1,8 +1,9 @@
 import axios from "axios";
 
 const client = axios.create({
-  baseURL: "/api",
+  baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
 });
+let refreshRequest = null;
 
 client.interceptors.request.use((config) => {
   const token = localStorage.getItem("pg_token");
@@ -11,6 +12,48 @@ client.interceptors.request.use((config) => {
   }
   return config;
 });
+
+client.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const original = error.config;
+    const path = original?.url || "";
+    if (
+      error.response?.status !== 401 ||
+      !original ||
+      original._retry ||
+      path.includes("/auth/login") ||
+      path.includes("/auth/register") ||
+      path.includes("/auth/refresh") ||
+      path.includes("/auth/logout")
+    ) {
+      return Promise.reject(error);
+    }
+
+    const refreshToken = localStorage.getItem("pg_refresh_token");
+    if (!refreshToken) return Promise.reject(error);
+    original._retry = true;
+    try {
+      if (!refreshRequest) {
+        refreshRequest = axios
+          .post(`${client.defaults.baseURL}/auth/refresh`, { refresh_token: refreshToken })
+          .then((response) => response.data)
+          .finally(() => {
+            refreshRequest = null;
+          });
+      }
+      const tokens = await refreshRequest;
+      localStorage.setItem("pg_token", tokens.access_token);
+      localStorage.setItem("pg_refresh_token", tokens.refresh_token);
+      original.headers.Authorization = `Bearer ${tokens.access_token}`;
+      return client(original);
+    } catch (refreshError) {
+      localStorage.removeItem("pg_token");
+      localStorage.removeItem("pg_refresh_token");
+      return Promise.reject(refreshError);
+    }
+  },
+);
 
 export default client;
 
@@ -27,6 +70,12 @@ export const loginUser = (email, password) => {
 };
 
 export const fetchMe = () => client.get("/auth/me");
+export const logoutUser = (refreshToken) => {
+  if (!refreshToken) return Promise.resolve();
+  return axios.post(`${client.defaults.baseURL}/auth/logout`, {
+    refresh_token: refreshToken,
+  });
+};
 
 // ---- Scanning ----
 export const scanUrl = (url) => client.post("/scan/url", { url });

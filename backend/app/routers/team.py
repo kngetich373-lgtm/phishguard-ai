@@ -6,7 +6,8 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.models import User, Team
 from app.schemas import TeamOut, UserCreate, Token, UserOut
-from app.auth import hash_password, create_access_token
+from app.auth import hash_password
+from app.services.auth_sessions import issue_session
 
 router = APIRouter(prefix="/api/team", tags=["team"])
 
@@ -29,6 +30,8 @@ async def invite_member(
 ):
     if not current_user.team_id:
         raise HTTPException(status_code=400, detail="You must belong to a team to invite members")
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Only team administrators can invite members")
 
     existing = await db.execute(select(User).where(User.email == payload.email))
     if existing.scalar_one_or_none():
@@ -45,5 +48,5 @@ async def invite_member(
     await db.commit()
     await db.refresh(new_member)
 
-    token = create_access_token(subject=new_member.id)
-    return Token(access_token=token, user=UserOut.model_validate(new_member))
+    tokens = await issue_session(db, new_member)
+    return Token(**tokens, user=UserOut.model_validate(new_member))
