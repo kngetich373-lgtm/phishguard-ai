@@ -90,6 +90,16 @@ class SecurityTests(unittest.TestCase):
             401,
         )
 
+    def test_registration_enforces_password_length_and_bcrypt_byte_limit(self):
+        from pydantic import ValidationError
+        from app.schemas import UserCreate
+
+        valid_email = f"{secrets.token_hex(6)}@example.com"
+        invalid_passwords = ("short-pass", "é" * 37, "x" * 257)
+        for password in invalid_passwords:
+            with self.subTest(password_length=len(password)), self.assertRaises(ValidationError):
+                UserCreate.model_validate({"email": valid_email, "password": password})
+
     def test_login_accepts_json_and_oauth_form(self):
         email, _ = self.register()
         json_response = self.client.post(
