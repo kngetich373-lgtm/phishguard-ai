@@ -40,7 +40,7 @@ export default function Reports() {
       <p className="text-ink/50 text-[14px] mb-6">Full history of every URL, SMS, and email scan on your account.</p>
 
       <div className="flex gap-2 mb-4">
-        {["all", "safe", "suspicious", "malicious"].map((f) => (
+        {["all", "safe", "suspicious", "malicious", "very_malicious"].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -48,7 +48,7 @@ export default function Reports() {
               filter === f ? "bg-ink text-white border-ink" : "border-line text-ink/60 hover:bg-ink/[0.04]"
             }`}
           >
-            {f}
+            {f === "very_malicious" ? "Very Malicious" : f}
           </button>
         ))}
       </div>
