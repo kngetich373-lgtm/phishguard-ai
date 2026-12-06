@@ -1,17 +1,20 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
+import secrets
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, status
 from pydantic import ValidationError
-from sqlalchemy import case, or_, select, update
+from sqlalchemy import case, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user, get_optional_user, hash_password, verify_password
 from app.config import get_settings
 from app.database import get_db
-from app.models import RefreshToken, User, Team
+from app.models import MfaRecoveryCode, RefreshToken, User, Team
 from app.schemas import (
     EmailRequest,
     MfaCodeRequest,
     MfaSetupResponse,
+    MfaRecoveryCodesResponse,
     MessageResponse,
     OneTimeTokenRequest,
     RefreshRequest,
@@ -115,6 +118,30 @@ async def _consume_totp_code(
     return result.rowcount == 1
 
 
+
+async def _consume_recovery_code(
+    db: AsyncSession,
+    user: User,
+    code: str | None,
+) -> bool:
+    """Atomically consume a single-use recovery code stored only as a hash."""
+    if not code or len(code) != 12:
+        return False
+    digest = hashlib.sha256(code.upper().encode("ascii", errors="ignore")).hexdigest()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    result = await db.execute(
+        update(MfaRecoveryCode)
+        .where(
+            MfaRecoveryCode.owner_id == user.id,
+            MfaRecoveryCode.code_hash == digest,
+            MfaRecoveryCode.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    await db.commit()
+    return result.rowcount == 1
+
+
 async def _revoke_all_refresh_tokens(db: AsyncSession, user_id: str) -> None:
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.execute(
@@ -194,9 +221,13 @@ async def login(
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     if user.mfa_enabled:
-        if not await _consume_totp_code(db, user, payload.mfa_code):
+        valid_totp = await _consume_totp_code(db, user, payload.mfa_code)
+        valid_recovery = False if valid_totp else await _consume_recovery_code(
+            db, user, payload.mfa_code
+        )
+        if not (valid_totp or valid_recovery):
             await _record_failed_login(db, user.id, now)
-            raise HTTPException(status_code=401, detail="Incorrect email or MFA code")
+            raise HTTPException(status_code=401, detail="Incorrect email or MFA/recovery code")
 
     if settings.email_verification_required and not user.is_email_verified:
         await db.commit()
@@ -338,7 +369,7 @@ async def setup_mfa(current_user: User = Depends(get_current_user), db: AsyncSes
     )
 
 
-@router.post("/mfa/enable", response_model=MessageResponse)
+@router.post("/mfa/enable", response_model=MfaRecoveryCodesResponse)
 async def enable_mfa(
     payload: MfaCodeRequest,
     current_user: User = Depends(get_current_user),
@@ -348,8 +379,21 @@ async def enable_mfa(
         raise HTTPException(status_code=409, detail="Start MFA setup first")
     if not await _consume_totp_code(db, current_user, payload.code, transition="enable"):
         raise HTTPException(status_code=400, detail="Invalid, expired, or already-used MFA code")
+    await db.execute(delete(MfaRecoveryCode).where(MfaRecoveryCode.owner_id == current_user.id))
+    recovery_codes = [secrets.token_hex(6).upper() for _ in range(10)]
+    db.add_all([
+        MfaRecoveryCode(
+            code_hash=hashlib.sha256(code.encode("ascii")).hexdigest(),
+            owner_id=current_user.id,
+        )
+        for code in recovery_codes
+    ])
+    await db.commit()
     await _revoke_all_refresh_tokens(db, current_user.id)
-    return MessageResponse(message="MFA enabled; sign in again")
+    return MfaRecoveryCodesResponse(
+        message="MFA enabled. Save these recovery codes now; they will not be shown again.",
+        recovery_codes=recovery_codes,
+    )
 
 
 @router.post("/mfa/disable", response_model=MessageResponse)
@@ -362,6 +406,8 @@ async def disable_mfa(
         raise HTTPException(status_code=409, detail="MFA is not enabled")
     if not await _consume_totp_code(db, current_user, payload.code, transition="disable"):
         raise HTTPException(status_code=400, detail="Invalid, expired, or already-used MFA code")
+    await db.execute(delete(MfaRecoveryCode).where(MfaRecoveryCode.owner_id == current_user.id))
+    await db.commit()
     await _revoke_all_refresh_tokens(db, current_user.id)
     return MessageResponse(message="MFA disabled; sign in again")
 
