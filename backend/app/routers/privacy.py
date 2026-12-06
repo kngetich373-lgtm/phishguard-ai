@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timezone
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import delete, select
@@ -41,7 +41,7 @@ async def export_personal_data(
 
     return {
         "export_version": 1,
-        "exported_at": __import__("datetime").datetime.now(timezone.utc).isoformat(),
+        "exported_at": datetime.now(timezone.utc).isoformat(),
         "account": {
             "id": current_user.id,
             "email": current_user.email,
