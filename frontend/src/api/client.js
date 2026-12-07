@@ -105,3 +105,9 @@ export const confirmEmailVerification = (token) => client.post("/auth/email-veri
 
 export const requestPasswordReset = (email) => client.post("/auth/password-reset/request", { email });
 export const confirmPasswordReset = (token, new_password) => client.post("/auth/password-reset/confirm", { token, new_password });
+
+
+// ---- Privacy ----
+export const exportPersonalData = () => client.get("/privacy/export", { responseType: "blob" });
+export const deletePersonalScanHistory = () => client.delete("/privacy/scans");
+export const deletePersonalAccount = (payload) => client.delete("/privacy/account", { data: payload });
