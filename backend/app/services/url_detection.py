@@ -551,11 +551,23 @@ def _collect_risk_factors(raw_url: str, check_live_signals: bool = True) -> list
                     "character-substitution/homoglyph squatting)"
                 ))
         normalized_domain = _normalize_homoglyphs(ext.domain)
+        normalized_host = _normalize_homoglyphs(host.replace(".", ""))
         for brand in BRAND_DOMAINS:
             brand_name = brand.split(".")[0]
             if brand_name in normalized_domain and registered_domain != brand:
                 factors.append(RiskFactor(
                     25, f'Contains brand name "{brand_name}" but is not the official domain'
+                ))
+                break
+            if (
+                brand_name in normalized_host
+                and brand_name not in normalized_domain
+                and registered_domain != brand
+            ):
+                factors.append(RiskFactor(
+                    25,
+                    f'Hostname contains brand name "{brand_name}" in a non-official '
+                    "subdomain or host label"
                 ))
                 break
 
