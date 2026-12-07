@@ -813,7 +813,7 @@ def generate_report_with_reputation(raw_url: str, reputation_factor: dict | None
         f["weight_percent"] = round((f["points"] / raw_total * 100), 1) if raw_total else 0.0
 
     rounded_total = round(capped_total, 1)
-    if new_total > 0 and rounded_total == 0:
+    if raw_total > 0 and rounded_total == 0:
         rounded_total = 0.1
     report["risk_percentage"] = rounded_total
     report["raw_total_points"] = round(raw_total, 1)
