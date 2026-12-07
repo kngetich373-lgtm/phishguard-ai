@@ -165,6 +165,13 @@ class EmailScanRequest(BaseModel):
         return value or None
 
 
+class RiskFactorDetail(BaseModel):
+    points: float
+    weight_percent: float = 0.0
+    reason: str
+    source: str = "heuristic"
+
+
 class ScanResult(BaseModel):
     id: str
     scan_type: str
@@ -172,6 +179,9 @@ class ScanResult(BaseModel):
     verdict: str
     risk_score: float
     reasons: list[str]
+    risk_factors: list[RiskFactorDetail] = Field(default_factory=list)
+    raw_risk_points: float | None = None
+    score_cap: float = 100.0
     created_at: datetime
     normalized_url: str | None = None
     risk_category: str | None = None
