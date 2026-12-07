@@ -49,10 +49,10 @@ class TrustedOfficialDomainRegressionTests(unittest.TestCase):
 
     def test_brand_lookalikes_and_suffix_attacks_are_not_trusted(self):
         untrusted_urls = (
-            "https://paypal.com.attacker.example",
+            "https://paypal.com.attacker.com",
             "https://paypa1.com",
-            "https://secure-paypal-login.example",
-            "https://google.com.attacker.example",
+            "https://secure-paypal-login.com",
+            "https://google.com.attacker.com",
             "https://chatgpt-login.example",
         )
         for url in untrusted_urls:
