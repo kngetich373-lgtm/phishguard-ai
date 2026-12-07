@@ -41,39 +41,39 @@ const FEATURES = [
 export default function Landing() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10 lg:px-10 lg:pt-14">
-      <section className="relative isolate overflow-hidden rounded-[28px] border border-emerald-100 bg-gradient-to-br from-[#f3fbf5] via-white to-[#e6f6ec] shadow-soft">
-        <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-emerald-200/40 blur-3xl" />
+      <section className="relative isolate overflow-hidden rounded-[28px] border border-[#E8E2D8] bg-gradient-to-br from-[#F8F3E9] via-[#FFFEFB] to-[#F4E4DA] shadow-soft">
+        <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-[#C7653D]/15 blur-3xl" />
         <div className="relative grid items-center gap-2 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[1.05fr_.95fr] lg:px-12 lg:py-12">
           <div className="max-w-2xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-800">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#E8D2C5] bg-white/80 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-forest">
+              <span className="h-2 w-2 rounded-full bg-orange" />
               Intelligent phishing protection
             </div>
             <div className="mb-5 flex items-center gap-2.5">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-700 text-white shadow-md">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-forest text-white shadow-md">
                 <ShieldCheck className="h-6 w-6" strokeWidth={2.2} />
               </span>
               <span className="font-display text-lg font-bold tracking-tight text-ink">PhishGuard AI</span>
             </div>
             <h1 className="max-w-xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-[#10291d] sm:text-5xl lg:text-[3.65rem]">
               Spot the threat.
-              <span className="block text-emerald-700">Stop the click.</span>
+              <span className="block text-orange">Stop the click.</span>
             </h1>
             <p className="mt-5 max-w-xl text-sm leading-7 text-ink/65 sm:text-base">
               Analyze suspicious links, text messages and emails with layered security checks and clear, explainable risk results.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Link to="/scan/url" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-900/10 transition hover:-translate-y-0.5 hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+              <Link to="/scan/url" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-900/10 transition hover:-translate-y-0.5 hover:bg-forest-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
                 Scan a URL <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link to="/register" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-emerald-200 bg-white px-5 py-3 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+              <Link to="/register" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E8D2C5] bg-white px-5 py-3 text-sm font-semibold text-forest-deep transition hover:bg-orange-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
                 Create an account
               </Link>
             </div>
             <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-ink/55">
-              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-700" /> URL analysis</span>
-              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-700" /> SMS protection</span>
-              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-700" /> Email analysis</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-orange" /> URL analysis</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-orange" /> SMS protection</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-orange" /> Email analysis</span>
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-[580px]">
@@ -85,9 +85,9 @@ export default function Landing() {
               height="600"
               fetchPriority="high"
             />
-            <div className="absolute bottom-3 left-2 rounded-2xl border border-emerald-100 bg-white/95 p-3 shadow-lg backdrop-blur sm:bottom-8 sm:left-0 sm:p-4">
+            <div className="absolute bottom-3 left-2 rounded-2xl border border-[#E8D2C5] bg-[#FFFEFB]/95 p-3 shadow-lg backdrop-blur sm:bottom-8 sm:left-0 sm:p-4">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><ShieldCheck className="h-5 w-5" /></span>
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-orange"><ShieldCheck className="h-5 w-5" /></span>
                 <div><p className="text-xs font-bold text-ink">Layered protection</p><p className="text-[10px] text-ink/50">Illustrative product graphic</p></div>
               </div>
             </div>
@@ -97,14 +97,14 @@ export default function Landing() {
 
       <section className="py-12 sm:py-14">
         <div className="mb-7 max-w-2xl">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">One security workspace</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-orange">One security workspace</p>
           <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">Protection across the messages you use every day.</h2>
           <p className="mt-3 text-sm leading-6 text-ink/60">Start with a quick scan, then use your workspace to review activity and manage security workflows.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, text }) => (
             <article key={title} className="rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft sm:p-6">
-              <span className="mb-4 grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><Icon className="h-5 w-5" /></span>
+              <span className="mb-4 grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-forest"><Icon className="h-5 w-5" /></span>
               <h3 className="font-display text-base font-bold text-ink">{title}</h3>
               <p className="mt-2 text-sm leading-6 text-ink/60">{text}</p>
             </article>
@@ -118,9 +118,9 @@ export default function Landing() {
             <p className="mb-5 text-[10px] font-bold tracking-[0.16em] text-ink/40">{col.title}</p>
             <div className="space-y-5">
               {col.items.map(({ icon: Icon, name, desc, to }) => (
-                <Link key={name} to={to} className="group flex min-h-12 items-start gap-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-800 transition group-hover:bg-emerald-100"><Icon className="h-[17px] w-[17px]" strokeWidth={1.9} /></span>
-                  <span className="min-w-0"><span className="block text-sm font-semibold text-ink transition group-hover:text-emerald-800">{name}</span><span className="mt-1 block text-xs leading-5 text-ink/55">{desc}</span></span>
+                <Link key={name} to={to} className="group flex min-h-12 items-start gap-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-forest transition group-hover:bg-orange-soft"><Icon className="h-[17px] w-[17px]" strokeWidth={1.9} /></span>
+                  <span className="min-w-0"><span className="block text-sm font-semibold text-ink transition group-hover:text-forest">{name}</span><span className="mt-1 block text-xs leading-5 text-ink/55">{desc}</span></span>
                 </Link>
               ))}
             </div>
