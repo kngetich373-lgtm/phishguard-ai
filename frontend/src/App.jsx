@@ -17,6 +17,7 @@ import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import ApiAccess from "./pages/ApiAccess";
+import Privacy from "./pages/Privacy";
 
 function AppShell({ children }) {
   return (
@@ -47,6 +48,7 @@ export default function App() {
       <Route path="/reports" element={<AppShell><ProtectedRoute><Reports /></ProtectedRoute></AppShell>} />
       <Route path="/team" element={<AppShell><ProtectedRoute><Team /></ProtectedRoute></AppShell>} />
       <Route path="/api-access" element={<AppShell><ProtectedRoute><ApiAccess /></ProtectedRoute></AppShell>} />
+      <Route path="/privacy" element={<AppShell><ProtectedRoute><Privacy /></ProtectedRoute></AppShell>} />
     </Routes>
   );
 }
