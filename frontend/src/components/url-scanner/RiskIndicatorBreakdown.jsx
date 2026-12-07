@@ -6,7 +6,8 @@ export default function RiskIndicatorBreakdown({ result }) {
   const [expanded, setExpanded] = useState({});
   const factors = Array.isArray(result.risk_factors) ? result.risk_factors : [];
   const reasons = Array.isArray(result.reasons) ? result.reasons : [];
-  const items = factors.length ? factors : reasons.map((reason) => ({ reason, evidence: reason, points: null, source: "heuristic" }));
+  const items = factors.length ? factors : reasons.map((reason) => ({ reason, evidence: reason, points: 0, source: "heuristic" }));
+  const triggeredCount = Number(result.triggered_signal_count ?? factors.filter((factor) => Number(factor.points) > 0).length);
 
   const toggle = (index) => setExpanded((current) => ({ ...current, [index]: !current[index] }));
 
@@ -15,11 +16,12 @@ export default function RiskIndicatorBreakdown({ result }) {
       <div className="border-b border-line px-5 py-4 sm:px-6">
         <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange">Detection evidence</p>
         <h2 className="mt-1 font-display text-lg font-semibold text-ink">Indicators & scoring factors</h2>
-        <p className="mt-1 text-xs leading-5 text-ink/55">Expand each item to inspect the evidence and its contribution. Indicators without a point value are explanatory only.</p>
+        <p className="mt-1 text-xs leading-5 text-ink/55">{triggeredCount} triggered scoring {triggeredCount === 1 ? "signal" : "signals"} · {Math.max(0, items.length - triggeredCount)} explanatory observations. Expand an item to inspect its evidence.</p>
       </div>
       <div className="space-y-2 p-4 sm:p-5">
         {items.length ? items.map((factor, index) => {
           const isModel = factor.source === "ml_model";
+          const sourceLabel = isModel ? "ML score contribution" : factor.source === "reputation" ? "Threat intelligence" : "Heuristic rule";
           const points = Number.isFinite(Number(factor.points)) && factor.points !== null ? Number(factor.points) : null;
           const isOpen = Boolean(expanded[index]);
           return (
@@ -33,8 +35,8 @@ export default function RiskIndicatorBreakdown({ result }) {
                   <span className="mt-0.5 block truncate text-[11px] text-ink/50">{factor.reason || factor.evidence || "Detection signal returned by the scanner"}</span>
                 </span>
                 <span className="shrink-0 text-right">
-                  {points === null ? <span className="text-[10px] font-medium text-ink/40">Evidence</span> : <span className="block font-mono text-sm font-bold tabular-nums text-ink">{points > 0 ? "+" : ""}{points.toFixed(1)} pts</span>}
-                  {points !== null && <span className="block text-[9px] text-ink/40">{Number(factor.weight_percent || 0).toFixed(1)}% of raw</span>}
+                  <span className="block font-mono text-sm font-bold tabular-nums text-ink">{points > 0 ? "+" : ""}{points.toFixed(1)} pts</span>
+                  <span className="block text-[9px] text-ink/40">{points > 0 ? Number(factor.weight_percent || 0).toFixed(1) + "% of raw" : "Explanatory only"}</span>
                 </span>
                 {isOpen ? <ChevronUp className="h-4 w-4 shrink-0 text-ink/45" /> : <ChevronDown className="h-4 w-4 shrink-0 text-ink/45" />}
               </button>
@@ -43,7 +45,8 @@ export default function RiskIndicatorBreakdown({ result }) {
                   <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-ink/40">Supporting evidence</p>
                   <p className="mt-1.5 break-words text-xs leading-5 text-ink/75">{factor.evidence || factor.reason || "No additional evidence description was supplied by the API."}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="rounded-md bg-white px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-ink/55 ring-1 ring-line">{isModel ? "ML model" : "Heuristic rule"}</span>
+                    <span className="rounded-md bg-white px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-ink/55 ring-1 ring-line">{sourceLabel}</span>
+                    {points === 0 && <span className="rounded-md bg-white px-2 py-1 text-[9px] font-semibold text-ink/55 ring-1 ring-line">0 pts · explanatory / non-scoring</span>}
                     {factor.weight_percent != null && <span className="rounded-md bg-white px-2 py-1 text-[9px] font-semibold text-ink/55 ring-1 ring-line">Contribution share: {Number(factor.weight_percent).toFixed(1)}%</span>}
                   </div>
                 </div>
