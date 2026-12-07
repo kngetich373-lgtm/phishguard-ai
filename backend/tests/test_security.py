@@ -889,5 +889,120 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
 
 
+    def test_account_deletion_api_requires_password_and_invalidates_sessions(self):
+        _, user = self.register()
+        auth_headers = {"Authorization": f"Bearer {user['access_token']}"}
+        failed = self.client.request(
+            "DELETE",
+            "/api/privacy/account",
+            headers=auth_headers,
+            json={"password": "incorrect-password"},
+        )
+        self.assertEqual(failed.status_code, 401, failed.text)
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=auth_headers).status_code,
+            200,
+        )
+
+        deleted = self.client.request(
+            "DELETE",
+            "/api/privacy/account",
+            headers=auth_headers,
+            json={"password": "a-strong-test-password"},
+        )
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        self.assertEqual(deleted.json()["message"], "Account permanently deleted")
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=auth_headers).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/refresh",
+                json={"refresh_token": user["refresh_token"]},
+            ).status_code,
+            401,
+        )
+
+    def test_account_deletion_api_requires_fresh_mfa_code(self):
+        email, registered = self.register()
+        auth_headers = {"Authorization": f"Bearer {registered['access_token']}"}
+        setup = self.client.post("/api/auth/mfa/setup", headers=auth_headers)
+        self.assertEqual(setup.status_code, 200, setup.text)
+        secret = setup.json()["secret"]
+
+        enabled = self.client.post(
+            "/api/auth/mfa/enable",
+            headers=auth_headers,
+            json={"code": totp_code(secret)},
+        )
+        self.assertEqual(enabled.status_code, 200, enabled.text)
+
+        login_time = int(time.time()) + 30
+        with patch("app.services.mfa.time.time", return_value=login_time):
+            login = self.client.post(
+                "/api/auth/login",
+                json={
+                    "email": email,
+                    "password": "a-strong-test-password",
+                    "mfa_code": totp_code(secret, login_time),
+                },
+            )
+        self.assertEqual(login.status_code, 200, login.text)
+        fresh_auth = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        missing_code = self.client.request(
+            "DELETE",
+            "/api/privacy/account",
+            headers=fresh_auth,
+            json={"password": "a-strong-test-password"},
+        )
+        self.assertEqual(missing_code.status_code, 401, missing_code.text)
+
+        deletion_time = login_time + 30
+        with patch("app.services.mfa.time.time", return_value=deletion_time):
+            deleted = self.client.request(
+                "DELETE",
+                "/api/privacy/account",
+                headers=fresh_auth,
+                json={
+                    "password": "a-strong-test-password",
+                    "mfa_code": totp_code(secret, deletion_time),
+                },
+            )
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+
+    def test_account_deletion_api_requires_team_owner_transfer(self):
+        _, owner = self.register(team_name="Account deletion team")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Successor")
+        member_id = member["user"]["id"]
+
+        blocked = self.client.request(
+            "DELETE",
+            "/api/privacy/account",
+            headers=owner_auth,
+            json={"password": "a-strong-test-password"},
+        )
+        self.assertEqual(blocked.status_code, 409, blocked.text)
+
+        deleted = self.client.request(
+            "DELETE",
+            "/api/privacy/account",
+            headers=owner_auth,
+            json={
+                "password": "a-strong-test-password",
+                "transfer_team_to_user_id": member_id,
+            },
+        )
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
+        team = self.client.get("/api/team/me", headers=member_auth)
+        self.assertEqual(team.status_code, 200, team.text)
+        successor = next(item for item in team.json()["members"] if item["id"] == member_id)
+        self.assertEqual(successor["team_role"], "owner")
+
+
+
 if __name__ == "__main__":
     unittest.main()
