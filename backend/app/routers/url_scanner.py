@@ -189,6 +189,7 @@ async def scan_url(
         risk_factors=[
             {
                 **factor,
+                "evidence": factor.get("reason"),
                 "source": "ml_model" if factor.get("reason", "").startswith("ML classifier") else "heuristic",
             }
             for factor in report.get("factors", [])
