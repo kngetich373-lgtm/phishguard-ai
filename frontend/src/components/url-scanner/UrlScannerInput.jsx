@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
+import { inspectUrlInput } from "../../utils/urlInput";
 import { ClipboardPaste, Link2, RotateCcw, ScanSearch, ShieldCheck, X } from "lucide-react";
 import { Button, Card } from "../ui";
 
@@ -8,30 +9,23 @@ const SAMPLE_URLS = [
   { label: "Long redirect-style URL", url: "https://example.com/account/verify?next=%2Flogin%2Fsecure" },
 ];
 
-function inspectInput(value) {
-  const trimmed = value.trim();
-  if (!trimmed) return { kind: "empty", message: "Paste a URL or choose a sample to get started." };
-  if (/\s/.test(trimmed)) return { kind: "warning", message: "This contains whitespace. Check that you copied the complete URL." };
-  try {
-    const parsed = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
-    if (!["http:", "https:"].includes(parsed.protocol)) return { kind: "warning", message: "Only HTTP and HTTPS links can be scanned." };
-    if (parsed.username || parsed.password) return { kind: "warning", message: "This URL contains embedded credentials. Do not open it; the scanner will validate it." };
-    return { kind: "valid", hostname: parsed.hostname, message: `Destination host detected: ${parsed.hostname}` };
-  } catch {
-    return { kind: "warning", message: "The URL format looks incomplete. Check the address before scanning." };
-  }
-}
-
 export default function UrlScannerInput({ value, onChange, onSubmit, loading }) {
   const inputRef = useRef(null);
-  const hint = useMemo(() => inspectInput(value), [value]);
+  const hint = useMemo(() => inspectUrlInput(value), [value]);
+  const [pasteStatus, setPasteStatus] = useState("");
 
   const paste = async () => {
     try {
       const text = await navigator.clipboard.readText();
-      if (text) onChange(text.trim());
+      if (text) {
+        onChange(text.trim());
+        setPasteStatus("Pasted from clipboard.");
+      } else {
+        setPasteStatus("Your clipboard is empty.");
+      }
       inputRef.current?.focus();
     } catch {
+      setPasteStatus("Clipboard access is unavailable. Paste directly into the URL field instead.");
       inputRef.current?.focus();
     }
   };
@@ -74,6 +68,7 @@ export default function UrlScannerInput({ value, onChange, onSubmit, loading }) 
           </div>
         </div>
 
+        {pasteStatus && <p className="mt-2 text-[10px] text-ink/50" role="status">{pasteStatus}</p>}
         <div id="url-scan-hint" className={`mt-3 flex items-start gap-2 text-[11px] leading-5 ${hint.kind === "warning" ? "text-caution" : "text-ink/50"}`} aria-live="polite">
           {hint.kind === "valid" ? <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-signal" /> : <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
           <span>{hint.message} {hint.kind === "valid" ? "This format check does not determine whether the site is safe." : ""}</span>
