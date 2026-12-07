@@ -104,6 +104,14 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.port, 8124)
 
 
+    def test_data_retention_is_disabled_by_default_and_validated(self):
+        self.assertEqual(self.settings().data_retention_days, 0)
+        self.assertEqual(self.settings(data_retention_days=90).data_retention_days, 90)
+        with self.assertRaises(ValidationError):
+            self.settings(data_retention_days=-1)
+        with self.assertRaises(ValidationError):
+            self.settings(data_retention_days=3651)
+
     def test_metrics_are_disabled_by_default_and_require_a_strong_token(self):
         self.assertFalse(self.settings().metrics_enabled)
         enabled = self.settings(metrics_enabled=True, metrics_token="m" * 32)
