@@ -110,7 +110,7 @@ export default function Sidebar() {
 
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="presentation">
-          <button type="button" className="absolute inset-0 bg-slate-950/45" onClick={close} aria-label="Close navigation overlay" />
+          <button type="button" className="absolute inset-0 bg-[#17372E]/55" onClick={close} aria-label="Close navigation overlay" />
           <aside id="mobile-navigation" className="absolute inset-y-0 left-0 flex w-[min(84vw,320px)] flex-col border-r border-line bg-[#FFFEFB] shadow-2xl" aria-label="Mobile navigation">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <Brand />
