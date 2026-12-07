@@ -89,7 +89,7 @@ function ScanProgress({ elapsed, phase, onCancel }) {
           </li>;
         })}
       </ol>
-      <p className="mt-3 text-[9px] leading-4 text-ink/40">Progress phases are an estimate for this request. The current API does not stream individual backend check events.</p>
+      <p className="mt-3 text-[9px] leading-4 text-ink/40">Progress phases are estimates; the API does not stream individual backend events. Cancel stops this browser request, but already-started server-side lookups may finish.</p>
     </Card>
   );
 }
