@@ -1004,5 +1004,55 @@ class SecurityTests(unittest.TestCase):
 
 
 
+    def test_url_scan_api_returns_exact_zero_for_trusted_official_domains(self):
+        ml_result = {
+            "confidence": "high",
+            "predicted_label": "phishing",
+            "phishing_probability": 0.99,
+            "model_name": "integration-test-model",
+            "model_version": "test",
+            "features_used": {
+                "time_domain_activation": -1,
+                "time_domain_expiration": -1,
+                "ttl_hostname": -1,
+                "qty_nameservers": -1,
+                "qty_mx_servers": -1,
+                "domain_spf": -1,
+                "qty_ip_resolved": -1,
+            },
+        }
+        urls = (
+            "https://paypal.com",
+            "https://google.com",
+            "https://chatgpt.com",
+        )
+        with (
+            patch(
+                "app.routers.url_scanner.normalize_and_validate_url",
+                side_effect=lambda value: value,
+            ),
+            patch("app.routers.url_scanner.predict_url", return_value=ml_result),
+            patch(
+                "app.routers.url_scanner.ml_to_risk_factor",
+                return_value={"points": 95, "reason": "simulated ML false positive"},
+            ),
+            patch(
+                "app.routers.url_scanner.manager.broadcast",
+                new_callable=AsyncMock,
+            ) as broadcast,
+        ):
+            for url in urls:
+                with self.subTest(url=url):
+                    response = self.client.post("/api/scan/url", json={"url": url})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    result = response.json()
+                    self.assertEqual(result["risk_score"], 0.0)
+                    self.assertEqual(result["verdict"], "safe")
+                    self.assertEqual(result["risk_category"], "safe")
+                    self.assertEqual(result["ml_prediction"], "phishing")
+            broadcast.assert_not_awaited()
+
+
+
 if __name__ == "__main__":
     unittest.main()
