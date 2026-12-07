@@ -93,6 +93,19 @@ class OneTimeTokenRequest(BaseModel):
         return value
 
 
+class AccountDeletionRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+    mfa_code: str | None = Field(default=None, pattern=r"^\\d{6}$")
+    transfer_team_to_user_id: str | None = Field(default=None, min_length=1, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def deletion_password_fits_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 UTF-8 bytes")
+        return value
+
+
 class MessageResponse(BaseModel):
     message: str
 
