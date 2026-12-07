@@ -23,7 +23,7 @@ from app.config import get_settings
 from app.database import init_db, AsyncSessionLocal
 from sqlalchemy import text
 from redis.asyncio import Redis
-from app.routers import auth, url_scanner, sms_analyzer, email_scanner, alerts, reports, team
+from app.routers import auth, url_scanner, sms_analyzer, email_scanner, alerts, reports, team, privacy
 from app.services.websocket_manager import manager
 from app.services.metrics import metrics_authorized, record_http_request
 
@@ -169,6 +169,7 @@ app.include_router(email_scanner.router)
 app.include_router(alerts.router)
 app.include_router(reports.router)
 app.include_router(team.router)
+app.include_router(privacy.router)
 
 
 @app.on_event("startup")
