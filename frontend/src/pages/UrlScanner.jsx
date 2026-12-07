@@ -1,8 +1,119 @@
 import { useState } from "react";
-import { Link2, Loader2, AlertTriangle } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Link2, ShieldCheck } from "lucide-react";
 import { scanUrl } from "../api/client";
-import { Card, Button, VerdictBadge } from "../components/ui";
+import { Button, Card, VerdictBadge } from "../components/ui";
 import RiskGauge from "../components/RiskGauge";
+import UrlScannerInput from "../components/url-scanner/UrlScannerInput";
+import UrlScanSkeleton from "../components/url-scanner/UrlScanSkeleton";
+import RiskIndicatorBreakdown from "../components/url-scanner/RiskIndicatorBreakdown";
+import TechnicalDetails from "../components/url-scanner/TechnicalDetails";
+
+function getScanError(error) {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) return detail.map((item) => item.msg).filter(Boolean).join("; ");
+  if (error?.code === "ECONNABORTED") return "The scan timed out. Try again when the scanning service is available.";
+  if (!error?.response) return "Unable to reach the scanning service. Check your connection and try again.";
+  if (error.response.status >= 500) return "The scanning service encountered an error. Please try again shortly.";
+  return "We couldn't scan this URL. Check the address and try again.";
+}
+
+function IdleState() {
+  return (
+    <Card className="mt-5 border-dashed bg-white/70 p-6 sm:p-8">
+      <div className="mx-auto flex max-w-md flex-col items-center text-center">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sage-soft text-forest">
+          <ShieldCheck className="h-6 w-6" />
+        </span>
+        <h2 className="mt-4 font-display text-base font-semibold text-ink">Check before you click</h2>
+        <p className="mt-2 text-xs leading-6 text-ink/55">Submit a URL to inspect its structure and available threat signals. PhishGuard AI will show the verdict, the evidence behind it and the technical scan metadata.</p>
+        <div className="mt-4 flex items-center gap-2 text-[10px] font-medium text-ink/40">
+          <span className="h-1.5 w-1.5 rounded-full bg-signal" /> No link is opened in your browser by this form
+          <ArrowRight className="h-3 w-3" />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function ScanError({ message, onRetry }) {
+  return (
+    <Card className="mt-5 border-danger/25 bg-danger-soft/30 p-5" role="alert">
+      <div className="flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-danger">
+          <AlertCircle className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold text-ink">Scan couldn't be completed</h2>
+          <p className="mt-1 text-xs leading-5 text-ink/65">{message}</p>
+          <Button type="button" variant="secondary" onClick={onRetry} className="mt-3 min-h-9 px-3 py-1.5 text-xs">Try again</Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function ScanResultView({ result }) {
+  const score = Number(result.risk_score ?? 0);
+  const verdictLabel = String(result.verdict || "unknown").replace(/[_-]+/g, " ");
+  const factors = Array.isArray(result.risk_factors) ? result.risk_factors : [];
+  const rawTotal = Number(result.raw_risk_points ?? factors.reduce((sum, factor) => sum + Math.max(0, Number(factor.points || 0)), 0));
+
+  return (
+    <section aria-live="polite" className="mt-5">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#FFFEFB] px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-signal" />
+            <span className="text-xs font-semibold text-ink">Scan complete</span>
+          </div>
+          <span className="text-[10px] text-ink/45">{result.scan_duration_ms != null ? `Completed in ${result.scan_duration_ms} ms` : "Analysis returned"}</span>
+        </div>
+        <div className="grid gap-5 p-5 sm:p-6 md:grid-cols-[190px_minmax(0,1fr)] md:gap-7">
+          <div className="flex flex-col items-center justify-center rounded-2xl bg-surface/70 p-4">
+            <RiskGauge score={score} verdict={result.verdict} />
+            <div className="mt-3 flex items-center gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Risk score</span>
+              <span className="font-mono text-sm font-bold tabular-nums text-ink">{score.toFixed(0)}<span className="text-[10px] font-medium text-ink/40">/100</span></span>
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-ink/40">Security verdict</p>
+              <VerdictBadge verdict={result.verdict} />
+              {result.confidence && <span className="rounded-full border border-line bg-white px-2.5 py-1 text-[10px] font-medium text-ink/55">{result.confidence} confidence</span>}
+            </div>
+            <h2 className="mt-2 font-display text-xl font-semibold capitalize text-ink">{verdictLabel}</h2>
+            <p className="mt-2 break-all rounded-lg bg-surface px-3 py-2 font-mono text-[11px] leading-5 text-ink/65">{result.normalized_url || result.input_value}</p>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="rounded-xl border border-line p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-ink/40">Raw risk points</p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">{rawTotal.toFixed(1)}</p>
+              </div>
+              <div className="rounded-xl border border-line p-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-ink/40">Score cap</p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">{result.score_cap ?? 100}</p>
+              </div>
+              <div className="col-span-2 rounded-xl border border-line p-3 sm:col-span-1">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-ink/40">Signals</p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">{factors.length}</p>
+              </div>
+            </div>
+            {result.degraded && (
+              <div className="mt-3 rounded-xl border border-caution/25 bg-caution-soft/50 p-3 text-[11px] leading-5 text-ink/65">
+                <strong className="text-ink">Partial scan:</strong> some live signals were unavailable ({result.unavailable_signals?.join(", ") || "see technical details"}). Interpret this verdict with that limitation in mind.
+              </div>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <RiskIndicatorBreakdown result={result} />
+      <TechnicalDetails result={result} />
+      <p className="mt-3 px-1 text-[10px] leading-5 text-ink/40">A Safe verdict means no risk indicators were identified by the available checks. It is not a guarantee that a website is harmless.</p>
+    </section>
+  );
+}
 
 export default function UrlScanner() {
   const [url, setUrl] = useState("");
@@ -10,154 +121,39 @@ export default function UrlScanner() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!url.trim()) return;
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const submittedUrl = url.trim();
+    if (!submittedUrl || loading) return;
     setLoading(true);
     setError("");
     setResult(null);
     try {
-      const res = await scanUrl(url.trim());
-      setResult(res.data);
-    } catch (err) {
-      setError("Couldn't scan that URL. Please try again.");
+      const response = await scanUrl(submittedUrl);
+      setResult(response.data);
+    } catch (scanError) {
+      setError(getScanError(scanError));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-12">
-      <div className="flex items-center gap-2.5 mb-1">
-        <Link2 className="w-6 h-6 text-brand" />
-        <h1 className="font-display text-2xl font-semibold">URL Scanner</h1>
-      </div>
-      <p className="text-ink/50 text-[14px] mb-8">Paste any link to check it for phishing indicators before you click.</p>
-
-      <Card className="p-6">
-        <form onSubmit={handleSubmit} className="flex gap-3">
-          <input
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://example.com/reset-password"
-            className="flex-1 border border-line rounded-md px-3.5 py-2.5 text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
-          />
-          <Button type="submit" disabled={loading}>
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Scan URL"}
-          </Button>
-        </form>
-      </Card>
-
-      {error && (
-        <div className="mt-6 flex items-center gap-2 text-danger text-[13.5px]">
-          <AlertTriangle className="w-4 h-4" /> {error}
+    <main className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <div className="mb-6 flex items-start gap-3">
+        <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-forest text-white shadow-sm">
+          <Link2 className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange">Threat inspection</p>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">URL Scanner</h1>
+          <p className="mt-1 max-w-2xl text-[13px] leading-6 text-ink/55">Inspect a link for phishing indicators, suspicious infrastructure and impersonation signals before you visit it.</p>
         </div>
-      )}
+      </div>
 
-      {result && (
-        <>
-        <Card className="mt-6 p-8">
-          <div className="flex flex-col md:flex-row gap-8 items-center md:items-start">
-            <RiskGauge score={result.risk_score} verdict={result.verdict} />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <VerdictBadge verdict={result.verdict} />
-              </div>
-              <p className="font-mono text-[13px] text-ink/70 break-all mb-4">{result.input_value}</p>
-              {(result.degraded || result.confidence) && (
-                <div className="mb-4 rounded-md border border-line bg-ink/[0.02] p-3 text-[12.5px] text-ink/70">
-                  <p><strong>Confidence:</strong> {result.confidence || "low"}{result.confidence_score != null ? ` (${Math.round(result.confidence_score * 100)}%)` : ""}</p>
-                  {result.confidence_interpretation && <p className="mt-1">{result.confidence_interpretation}</p>}
-                  {result.operating_mode && <p className="mt-1"><strong>Scan mode:</strong> {result.operating_mode}</p>}
-                  {result.ml_prediction && <p className="mt-1"><strong>ML prediction:</strong> {result.ml_prediction} ({result.ml_probability != null ? `${Math.round(result.ml_probability * 100)}%` : "probability unavailable"})</p>}
-                  {result.ml_model && <p className="mt-1"><strong>Model:</strong> {result.ml_model} {result.ml_model_version ? `v${result.ml_model_version}` : ""}</p>}
-                  {result.degraded && (
-                    <p className="mt-1 text-caution"><strong>Degraded scan:</strong> unavailable signals include {result.unavailable_signals?.join(", ") || "live network intelligence"}.</p>
-                  )}
-                </div>
-              )}
-              <p className="text-[12.5px] font-semibold text-ink/45 tracking-wide mb-2">WHY THIS VERDICT</p>
-              <ul className="space-y-1.5">
-                {result.reasons.map((r, i) => (
-                  <li key={i} className="text-[13.5px] text-ink/75 flex gap-2">
-                    <span className="text-ink/30">—</span> {r}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </Card>
+      <UrlScannerInput value={url} onChange={(value) => { setUrl(value); if (error) setError(""); }} onSubmit={handleSubmit} loading={loading} />
 
-        <Card className="mt-4 overflow-hidden">
-          <div className="border-b border-line px-5 py-4 sm:px-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-orange">Risk telemetry</p>
-                <h2 className="mt-1 font-display text-lg font-semibold text-ink">How this score was built</h2>
-                <p className="mt-1 text-xs leading-5 text-ink/55">Every listed contribution comes from a detection factor returned by the scoring engine.</p>
-              </div>
-              <span className="rounded-xl bg-forest px-3 py-2 text-right text-white">
-                <span className="block font-mono text-xl font-bold tabular-nums">{Number(result.risk_score).toFixed(0)}</span>
-                <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/70">Final score</span>
-              </span>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <div className="rounded-xl bg-surface p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Raw contributions</p>
-                <p className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">{Number(result.raw_risk_points ?? result.risk_score).toFixed(1)}</p>
-              </div>
-              <div className="rounded-xl bg-surface p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Score ceiling</p>
-                <p className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">{result.score_cap ?? 100}</p>
-              </div>
-              <div className="col-span-2 rounded-xl bg-surface p-3 sm:col-span-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Scoring formula</p>
-                <p className="mt-1 text-xs font-semibold text-ink">min(sum of positive factors, 100)</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3 p-5 sm:p-6">
-            {Array.isArray(result.risk_factors) && result.risk_factors.length > 0 ? (
-              result.risk_factors.map((factor, index) => {
-                const isModel = factor.source === "ml_model";
-                const contribution = Number(factor.points || 0);
-                const share = Number(factor.weight_percent || 0);
-                return (
-                  <article key={index} className="rounded-xl border border-line bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className={`rounded-lg px-2 py-1 text-[9px] font-bold uppercase tracking-wider ${isModel ? "bg-plum-soft text-plum" : "bg-sage-soft text-forest"}`}>
-                          {isModel ? "ML model" : "Detection rule"}
-                        </span>
-                        <span className="text-[10px] text-ink/45">Evidence {index + 1}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-mono text-lg font-bold tabular-nums text-ink">+{contribution.toFixed(1)}</span>
-                        <span className="ml-2 text-[10px] text-ink/45">{share.toFixed(1)}% of raw points</span>
-                      </div>
-                    </div>
-                    <p className="mt-3 text-[9px] font-bold uppercase tracking-wider text-ink/40">Observed evidence</p>
-                    <p className="mt-1 text-[13px] leading-6 text-ink/75">{factor.evidence || factor.reason}</p>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface">
-                      <div className={`h-full rounded-full ${isModel ? "bg-plum" : "bg-orange"}`} style={{ width: `${Math.min(100, Math.max(0, share))}%` }} />
-                    </div>
-                  </article>
-                );
-              })
-            ) : (
-              <div className="rounded-xl border border-dashed border-line bg-surface/60 p-5 text-center">
-                <p className="text-sm font-semibold text-forest">No positive risk factors detected</p>
-                <p className="mt-1 text-xs text-ink/55">The score is zero because no supported scoring rule contributed risk points. Informational checks may still be available in the scan metadata.</p>
-              </div>
-            )}
-            <div className="rounded-xl bg-orange-soft/60 p-3 text-[11px] leading-5 text-ink/65">
-              <strong className="text-ink">How to read this:</strong> contribution points are added before the 100-point cap. Percentages show each factor's share of the uncapped total, not its probability of being malicious. ML probability is a model estimate, not a verified fact or a separate risk score.
-            </div>
-          </div>
-        </Card>
-        </>
-      )}
-    </div>
+      {loading ? <UrlScanSkeleton /> : error ? <ScanError message={error} onRetry={handleSubmit} /> : result ? <ScanResultView result={result} /> : <IdleState />}
+    </main>
   );
 }
