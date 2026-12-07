@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     email_verification_required: bool = False
     metrics_enabled: bool = Field(default=False, validation_alias="METRICS_ENABLED")
     metrics_token: str = Field(default="", repr=False, validation_alias="METRICS_TOKEN")
+    data_retention_days: int = Field(default=0, ge=0, le=3650, validation_alias="DATA_RETENTION_DAYS")
 
     frontend_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
