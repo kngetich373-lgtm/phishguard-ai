@@ -183,6 +183,10 @@ class ScanResult(BaseModel):
     risk_factors: list[RiskFactorDetail] = Field(default_factory=list)
     raw_risk_points: float | None = None
     score_cap: float = 100.0
+    triggered_signal_count: int = 0
+    score_breakdown: dict = Field(default_factory=dict)
+    ml_probability_interpretation: str | None = None
+    confidence_definition: str | None = None
     created_at: datetime
     normalized_url: str | None = None
     risk_category: str | None = None
