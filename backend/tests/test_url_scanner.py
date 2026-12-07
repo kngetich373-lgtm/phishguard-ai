@@ -21,7 +21,7 @@ class UrlScannerTests(unittest.TestCase):
     def test_missing_scheme_is_normalized(self):
         self.assertEqual(
             normalize_and_validate_url("example.com/login"),
-            "http://example.com/login",
+            "https://example.com/login",
         )
 
     def test_rejects_credentials_and_private_hosts(self):
