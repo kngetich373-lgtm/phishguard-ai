@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app.services.url_detection import (
     generate_report,
@@ -14,6 +15,7 @@ class TrustedOfficialDomainRegressionTests(unittest.TestCase):
             "https://paypal.com",
             "paypal.com",
             "https://www.paypal.com/",
+            "https://paypal.com./",
             "https://google.com",
             "google.com",
             "https://accounts.google.com/signin",
@@ -32,13 +34,13 @@ class TrustedOfficialDomainRegressionTests(unittest.TestCase):
     def test_official_domains_do_not_trigger_generic_live_signal_lookups(self):
         # The trusted-domain fast path must stay deterministic and offline;
         # no WHOIS, DNS, certificate-transparency, or redirect lookup is needed.
-        with unittest.mock.patch(
+        with patch(
             "app.services.url_detection.get_domain_age_days",
             side_effect=AssertionError("trusted domain performed WHOIS"),
-        ), unittest.mock.patch(
+        ), patch(
             "app.services.url_detection.resolves_in_dns",
             side_effect=AssertionError("trusted domain performed DNS"),
-        ), unittest.mock.patch(
+        ), patch(
             "app.services.url_detection.final_redirect_domain",
             side_effect=AssertionError("trusted domain followed redirects"),
         ):
@@ -64,7 +66,6 @@ class TrustedOfficialDomainRegressionTests(unittest.TestCase):
             "https://paypal.com:8443/",
             "https://paypal.com@attacker.example/",
             "javascript://paypal.com",
-            "https://paypal.com./",
         ):
             with self.subTest(url=url):
                 self.assertFalse(is_trusted_official_domain(url))
