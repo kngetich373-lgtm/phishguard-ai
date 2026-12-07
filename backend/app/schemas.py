@@ -169,6 +169,7 @@ class RiskFactorDetail(BaseModel):
     points: float
     weight_percent: float = 0.0
     reason: str
+    evidence: str | None = None
     source: str = "heuristic"
 
 
