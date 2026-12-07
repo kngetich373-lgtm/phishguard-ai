@@ -55,6 +55,7 @@ export default function UrlScanner() {
       )}
 
       {result && (
+        <>
         <Card className="mt-6 p-8">
           <div className="flex flex-col md:flex-row gap-8 items-center md:items-start">
             <RiskGauge score={result.risk_score} verdict={result.verdict} />
@@ -86,6 +87,75 @@ export default function UrlScanner() {
             </div>
           </div>
         </Card>
+
+        <Card className="mt-4 overflow-hidden">
+          <div className="border-b border-line px-5 py-4 sm:px-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-orange">Risk telemetry</p>
+                <h2 className="mt-1 font-display text-lg font-semibold text-ink">How this score was built</h2>
+                <p className="mt-1 text-xs leading-5 text-ink/55">Every listed contribution comes from a detection factor returned by the scoring engine.</p>
+              </div>
+              <span className="rounded-xl bg-forest px-3 py-2 text-right text-white">
+                <span className="block font-mono text-xl font-bold tabular-nums">{Number(result.risk_score).toFixed(0)}</span>
+                <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/70">Final score</span>
+              </span>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="rounded-xl bg-surface p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Raw contributions</p>
+                <p className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">{Number(result.raw_risk_points ?? result.risk_score).toFixed(1)}</p>
+              </div>
+              <div className="rounded-xl bg-surface p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Score ceiling</p>
+                <p className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">{result.score_cap ?? 100}</p>
+              </div>
+              <div className="col-span-2 rounded-xl bg-surface p-3 sm:col-span-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Scoring formula</p>
+                <p className="mt-1 text-xs font-semibold text-ink">min(sum of positive factors, 100)</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 p-5 sm:p-6">
+            {Array.isArray(result.risk_factors) && result.risk_factors.length > 0 ? (
+              result.risk_factors.map((factor, index) => {
+                const isModel = factor.source === "ml_model";
+                const contribution = Number(factor.points || 0);
+                const share = Number(factor.weight_percent || 0);
+                return (
+                  <article key={index} className="rounded-xl border border-line bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`rounded-lg px-2 py-1 text-[9px] font-bold uppercase tracking-wider ${isModel ? "bg-plum-soft text-plum" : "bg-sage-soft text-forest"}`}>
+                          {isModel ? "ML model" : "Detection rule"}
+                        </span>
+                        <span className="text-[10px] text-ink/45">Evidence {index + 1}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-mono text-lg font-bold tabular-nums text-ink">+{contribution.toFixed(1)}</span>
+                        <span className="ml-2 text-[10px] text-ink/45">{share.toFixed(1)}% of raw points</span>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-[13px] leading-6 text-ink/75">{factor.reason}</p>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface">
+                      <div className={`h-full rounded-full ${isModel ? "bg-plum" : "bg-orange"}`} style={{ width: `${Math.min(100, Math.max(0, share))}%` }} />
+                    </div>
+                  </article>
+                );
+              })
+            ) : (
+              <div className="rounded-xl border border-dashed border-line bg-surface/60 p-5 text-center">
+                <p className="text-sm font-semibold text-forest">No positive risk factors detected</p>
+                <p className="mt-1 text-xs text-ink/55">The score is zero because no supported scoring rule contributed risk points. Informational checks may still be available in the scan metadata.</p>
+              </div>
+            )}
+            <div className="rounded-xl bg-orange-soft/60 p-3 text-[11px] leading-5 text-ink/65">
+              <strong className="text-ink">How to read this:</strong> contribution points are added before the 100-point cap. Percentages show each factor's share of the uncapped total, not its probability of being malicious. ML probability is a model estimate, not a verified fact or a separate risk score.
+            </div>
+          </div>
+        </Card>
+        </>
       )}
     </div>
   );
