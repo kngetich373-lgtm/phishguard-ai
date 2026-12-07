@@ -121,7 +121,7 @@ def predict_url(raw_url: str, check_live_signals: bool = True) -> dict:
     }
 
 
-def ml_to_risk_factor(ml_result: dict) -> dict | None:
+def ml_to_risk_factor(ml_result: dict) -> dict:
     """
     Convert an ML prediction into a {"points", "reason"} dict compatible
     with generate_report_with_reputation()'s reputation_factor argument in
