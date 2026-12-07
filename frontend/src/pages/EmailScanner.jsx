@@ -29,7 +29,7 @@ export default function EmailScanner() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-12">
+    <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
       <div className="flex items-center gap-2.5 mb-1">
         <Mail className="w-6 h-6 text-brand" />
         <h1 className="font-display text-2xl font-semibold">Email Scanner</h1>
@@ -80,6 +80,7 @@ export default function EmailScanner() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
                 <VerdictBadge verdict={result.verdict} />
+                <span className="font-mono text-sm font-bold tabular-nums text-ink">{Number(result.risk_score || 0).toFixed(0)} / 100</span>
               </div>
               <p className="text-[12.5px] font-semibold text-ink/45 tracking-wide mb-2 mt-4">WHY THIS VERDICT</p>
               <ul className="space-y-1.5">
