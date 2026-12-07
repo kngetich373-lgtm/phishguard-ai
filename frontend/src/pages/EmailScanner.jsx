@@ -61,8 +61,8 @@ export default function EmailScanner() {
             placeholder="Paste the full email body here…"
             className="w-full border border-line rounded-md px-3.5 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand resize-none"
           />
-          <Button type="submit" disabled={loading}>
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Scan email"}
+          <Button type="submit" disabled={loading || !form.body.trim()} className="w-full sm:w-auto sm:min-w-36">
+            {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Scanning email…</> : "Scan email"}
           </Button>
         </form>
       </Card>

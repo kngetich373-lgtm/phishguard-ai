@@ -44,15 +44,15 @@ export default function SmsAnalyzer() {
             placeholder="Your account has been suspended. Verify now at bit.ly/..."
             className="w-full border border-line rounded-md px-3.5 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand resize-none"
           />
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               value={sender}
               onChange={(e) => setSender(e.target.value)}
               placeholder="Sender number (optional)"
-              className="flex-1 border border-line rounded-md px-3.5 py-2.5 text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
+              className="w-full min-w-0 flex-1 border border-line rounded-md px-3.5 py-2.5 text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
             />
-            <Button type="submit" disabled={loading}>
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Analyze message"}
+            <Button type="submit" disabled={loading || !message.trim()} className="w-full sm:w-auto sm:min-w-40">
+              {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Analyzing…</> : "Scan SMS"}
             </Button>
           </div>
         </form>

@@ -8,6 +8,8 @@ export default {
         surface: "#F7F4ED",
         line: "#E8E2D8",
         forest: { DEFAULT: "#21483B", deep: "#17372E", soft: "#E8F0E9" },
+        // Backwards-compatible aliases used by shared controls and scanner pages.
+        brand: { DEFAULT: "#21483B", dark: "#17372E" },
         orange: { DEFAULT: "#C7653D", soft: "#F8E9E1" },
         sage: { DEFAULT: "#9BAF9A", soft: "#EDF1E9" },
         ochre: { DEFAULT: "#C49A45", soft: "#F6F0E2" },

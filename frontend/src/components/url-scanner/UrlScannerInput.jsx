@@ -45,7 +45,7 @@ export default function UrlScannerInput({ value, onChange, onSubmit, loading, on
             )}
           </div>
           <Button type="submit" disabled={!canSubmit} className="min-h-12 w-full sm:w-auto sm:min-w-36">
-            {loading ? <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Scanning…</> : <><ScanSearch className="h-4 w-4" /> Enter ↵</>}
+            {loading ? <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Scanning…</> : <><ScanSearch className="h-4 w-4" /> Scan URL</>}
           </Button>
         </div>
 
@@ -66,7 +66,7 @@ export default function UrlScannerInput({ value, onChange, onSubmit, loading, on
               </button>
             ))}
           </div>
-          <p className="mt-2 flex items-center gap-1 text-[10px] text-ink/40"><ArrowRight className="h-3 w-3" /> Samples populate the input only; press Enter to scan.</p>
+          <p className="mt-2 flex items-center gap-1 text-[10px] text-ink/40"><ArrowRight className="h-3 w-3" /> Samples populate the input only; select Scan URL to inspect the link.</p>
         </div>
       </form>
     </Card>
