@@ -811,8 +811,9 @@ def generate_report_with_reputation(raw_url: str, reputation_factor: dict | None
     raw_total = max(0.0, old_total + points)
     capped_total = min(100.0, raw_total)
 
+    # Keep zero-point observations: they explain missing/negative evidence and
+    # must remain visible without inflating the triggered-signal count.
     factors = list(report["factors"])
-    factors = [f for f in factors if f.get("points", 0) > 0 or f.get("source") != "heuristic"]
     factors.append({
         "points": points,
         "reason": reason,
