@@ -21,6 +21,7 @@ export default function Privacy() {
   const navigate = useNavigate();
   const [team, setTeam] = useState(null);
   const [teamLoading, setTeamLoading] = useState(Boolean(user?.team_id));
+  const [teamLoadError, setTeamLoadError] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [deletingScans, setDeletingScans] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -38,7 +39,7 @@ export default function Privacy() {
     }
     fetchMyTeam()
       .then((response) => setTeam(response.data))
-      .catch(() => setTeam(null))
+      .catch(() => { setTeam(null); setTeamLoadError(true); })
       .finally(() => setTeamLoading(false));
   }, [user?.team_id]);
 
@@ -198,6 +199,8 @@ export default function Privacy() {
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   {teamLoading ? (
                     "Checking your team membership…"
+                  ) : teamLoadError ? (
+                    "We could not verify your team roster. Refresh this page before deleting your owner account."
                   ) : members.length > 0 ? (
                     <>
                       You own a team. Transfer ownership to an existing member before deleting your account.
@@ -263,7 +266,7 @@ export default function Privacy() {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  disabled={deletingAccount || teamLoading || (needsTransfer && !successorId)}
+                  disabled={deletingAccount || teamLoading || (isTeamOwner && teamLoadError) || (needsTransfer && !successorId)}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {deletingAccount && <LoaderCircle className="h-4 w-4 animate-spin" />}
