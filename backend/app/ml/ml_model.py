@@ -114,6 +114,7 @@ def predict_url(raw_url: str, check_live_signals: bool = True) -> dict:
         "phishing_probability": round(p, 4),
         "predicted_label": label,
         "confidence": confidence,
+        "feature_coverage": round(known_ratio, 4),
         "model_name": model_name,
         "model_version": str(model_version),
         "features_used": feats,
