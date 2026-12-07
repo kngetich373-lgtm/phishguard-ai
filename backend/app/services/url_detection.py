@@ -773,6 +773,8 @@ def generate_report(raw_url: str, check_live_signals: bool = True) -> dict:
     return {
         "url": raw_url,
         "risk_percentage": risk_percentage,
+        "raw_total_points": round(raw_total, 1),
+        "score_cap": 100.0,
         "verdict": verdict,
         "summary": summary,
         "factors": breakdown,
@@ -800,18 +802,21 @@ def generate_report_with_reputation(raw_url: str, reputation_factor: dict | None
     points = reputation_factor["points"]
     reason = reputation_factor["reason"]
     old_total = sum(f["points"] for f in report["factors"] if f["points"] > 0)
-    new_total = max(0.0, min(100.0, old_total + points))
+    raw_total = max(0.0, old_total + points)
+    capped_total = min(100.0, raw_total)
 
     factors = [f for f in report["factors"] if f["points"] > 0]
     factors.append({"points": points, "reason": reason, "weight_percent": 0.0})
     factors.sort(key=lambda f: f["points"], reverse=True)
     for f in factors:
-        f["weight_percent"] = round((f["points"] / new_total * 100), 1) if new_total else 0.0
+        f["weight_percent"] = round((f["points"] / raw_total * 100), 1) if raw_total else 0.0
 
-    rounded_total = round(new_total, 1)
+    rounded_total = round(capped_total, 1)
     if new_total > 0 and rounded_total == 0:
         rounded_total = 0.1
     report["risk_percentage"] = rounded_total
+    report["raw_total_points"] = round(raw_total, 1)
+    report["score_cap"] = 100.0
     report["verdict"] = classify_score(rounded_total)
     report["factors"] = factors
     top = factors[0]
