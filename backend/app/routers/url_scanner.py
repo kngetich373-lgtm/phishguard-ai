@@ -186,6 +186,17 @@ async def scan_url(
         verdict=scan.verdict.value,
         risk_score=scan.risk_score,
         reasons=reasons,
+        risk_factors=[
+            {
+                **factor,
+                "source": "ml_model" if factor.get("reason", "").startswith("ML classifier") else "heuristic",
+            }
+            for factor in report.get("factors", [])
+        ],
+        raw_risk_points=report.get("raw_total_points", sum(
+            float(factor.get("points", 0)) for factor in report.get("factors", [])
+        )),
+        score_cap=100.0,
         created_at=scan.created_at,
         normalized_url=normalized_url,
         risk_category=risk_category,
