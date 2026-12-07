@@ -184,7 +184,8 @@ async def delete_personal_account(
             select(Team).where(Team.id == user.team_id).with_for_update()
         )
         team = team_result.scalar_one_or_none()
-        if team is not None and user.team_role == "owner":
+        is_team_owner = user.team_role == "owner" or (user.team_role is None and user.is_admin)
+        if team is not None and is_team_owner:
             member_result = await db.execute(
                 select(User).where(
                     User.team_id == team.id,
