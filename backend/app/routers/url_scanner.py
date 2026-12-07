@@ -29,7 +29,7 @@ def normalize_and_validate_url(raw_url: str) -> str:
     if len(url) > 2048:
         raise ValueError("URL exceeds the 2048-character limit")
     if "://" not in url:
-        url = "http://" + url
+        url = "https://" + url
     parsed = urlsplit(url)
     if parsed.scheme.lower() not in {"http", "https"}:
         raise ValueError("Only HTTP and HTTPS URLs are supported")
