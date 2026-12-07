@@ -137,7 +137,8 @@ export default function UrlScanner() {
                         <span className="ml-2 text-[10px] text-ink/45">{share.toFixed(1)}% of raw points</span>
                       </div>
                     </div>
-                    <p className="mt-3 text-[13px] leading-6 text-ink/75">{factor.reason}</p>
+                    <p className="mt-3 text-[9px] font-bold uppercase tracking-wider text-ink/40">Observed evidence</p>
+                    <p className="mt-1 text-[13px] leading-6 text-ink/75">{factor.evidence || factor.reason}</p>
                     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface">
                       <div className={`h-full rounded-full ${isModel ? "bg-plum" : "bg-orange"}`} style={{ width: `${Math.min(100, Math.max(0, share))}%` }} />
                     </div>
