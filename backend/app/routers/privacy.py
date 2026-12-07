@@ -4,15 +4,19 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_user, verify_password
 from app.database import get_db
-from app.models import Alert, ApiKey, Scan, User
-from app.schemas import MessageResponse
+from app.models import (
+    Alert, ApiKey, OneTimeToken, RefreshToken, RevokedAccessToken,
+    Scan, Team, User,
+)
+from app.schemas import AccountDeletionRequest, MessageResponse
+from app.services.mfa import decrypt_secret, matching_totp_counter
 
 router = APIRouter(prefix="/api/privacy", tags=["privacy"])
 
@@ -129,3 +133,128 @@ async def delete_personal_scan_history(
     return MessageResponse(
         message=f"Deleted {deleted} personal scan records and associated alerts"
     )
+
+
+@router.delete("/account", response_model=MessageResponse)
+async def delete_personal_account(
+    payload: AccountDeletionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Permanently delete the authenticated account after fresh password/MFA proof.
+
+    A team owner must transfer ownership to an existing team member. A sole-member
+    team is removed together with its team-scoped scans when its owner departs.
+    """
+    user_result = await db.execute(
+        select(User).where(User.id == current_user.id).with_for_update()
+    )
+    user = user_result.scalar_one_or_none()
+    if user is None or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(status_code=401, detail="Reauthentication failed")
+
+    if user.mfa_enabled:
+        if not payload.mfa_code or not user.mfa_secret_encrypted:
+            raise HTTPException(status_code=401, detail="A valid MFA code is required")
+        try:
+            secret = decrypt_secret(user.mfa_secret_encrypted)
+        except ValueError:
+            raise HTTPException(status_code=401, detail="MFA verification is unavailable") from None
+        counter = matching_totp_counter(secret, payload.mfa_code)
+        if counter is None:
+            raise HTTPException(status_code=401, detail="Reauthentication failed")
+        claimed = await db.execute(
+            update(User)
+            .where(
+                User.id == user.id,
+                User.mfa_enabled.is_(True),
+                User.mfa_secret_encrypted == user.mfa_secret_encrypted,
+                (User.mfa_last_counter.is_(None) | (User.mfa_last_counter < counter)),
+            )
+            .values(mfa_last_counter=counter)
+        )
+        if claimed.rowcount != 1:
+            raise HTTPException(status_code=401, detail="Reauthentication failed")
+    elif payload.mfa_code is not None:
+        raise HTTPException(status_code=400, detail="MFA is not enabled on this account")
+
+    team_to_remove = None
+    if user.team_id:
+        team_result = await db.execute(
+            select(Team).where(Team.id == user.team_id).with_for_update()
+        )
+        team = team_result.scalar_one_or_none()
+        is_team_owner = user.team_role == "owner" or (user.team_role is None and user.is_admin)
+        if team is not None and is_team_owner:
+            member_result = await db.execute(
+                select(User).where(
+                    User.team_id == team.id,
+                    User.id != user.id,
+                ).order_by(User.created_at.asc())
+            )
+            members = member_result.scalars().all()
+            if members:
+                if not payload.transfer_team_to_user_id:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Transfer team ownership to an existing member before deleting this account",
+                    )
+                successor = next(
+                    (member for member in members if member.id == payload.transfer_team_to_user_id),
+                    None,
+                )
+                if successor is None:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Ownership successor must be an existing member of your team",
+                    )
+                successor.team_role = "owner"
+                successor.is_admin = True
+            else:
+                if payload.transfer_team_to_user_id:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="This team has no other member to receive ownership",
+                    )
+                team_to_remove = team
+                team_scan_ids = select(Scan.id).where(Scan.team_id == team.id)
+                await db.execute(
+                    delete(Alert).where(
+                        (Alert.owner_id == user.id) | Alert.scan_id.in_(team_scan_ids)
+                    )
+                )
+                await db.execute(delete(Scan).where(Scan.team_id == team.id))
+        elif payload.transfer_team_to_user_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Only a team owner can transfer team ownership",
+            )
+
+    # Scans scoped to a surviving team are team records, not personal records.
+    # Detach their creator before deleting the user so the team retains its history.
+    await db.execute(
+        update(Scan)
+        .where(Scan.owner_id == user.id, Scan.team_id.is_not(None))
+        .values(owner_id=None)
+    )
+    personal_scan_ids = select(Scan.id).where(
+        Scan.owner_id == user.id,
+        Scan.team_id.is_(None),
+    )
+    await db.execute(
+        delete(Alert).where(
+            (Alert.owner_id == user.id) | Alert.scan_id.in_(personal_scan_ids)
+        )
+    )
+    await db.execute(
+        delete(Scan).where(Scan.owner_id == user.id, Scan.team_id.is_(None))
+    )
+    await db.execute(delete(ApiKey).where(ApiKey.owner_id == user.id))
+    await db.execute(delete(OneTimeToken).where(OneTimeToken.owner_id == user.id))
+    await db.execute(delete(RefreshToken).where(RefreshToken.owner_id == user.id))
+    await db.execute(delete(RevokedAccessToken).where(RevokedAccessToken.owner_id == user.id))
+    await db.delete(user)
+    if team_to_remove is not None:
+        await db.delete(team_to_remove)
+    await db.commit()
+    return MessageResponse(message="Account permanently deleted")
