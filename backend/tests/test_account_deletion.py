@@ -177,5 +177,43 @@ class AccountDeletionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(remaining.owner_id, other.id)
 
 
+    async def test_team_scans_are_preserved_and_anonymized_after_owner_transfer(self):
+        async with self.sessions() as db:
+            team = Team(name="Shared records")
+            db.add(team)
+            await db.flush()
+            owner = await self._user(db, team_id=team.id, team_role="owner", is_admin=True)
+            member = await self._user(
+                db, email="analyst@example.test", team_id=team.id, team_role="analyst"
+            )
+            scan = Scan(
+                scan_type=ScanType.URL, input_value="https://shared.example",
+                verdict=Verdict.SUSPICIOUS, risk_score=35, reasons_json="[]",
+                owner_id=owner.id, team_id=team.id,
+            )
+            db.add(scan)
+            await db.flush()
+            db.add(Alert(
+                title="Shared alert", message="team-visible", severity=Verdict.SUSPICIOUS,
+                scan_id=scan.id, owner_id=member.id,
+            ))
+            await db.commit()
+            await delete_personal_account(
+                AccountDeletionRequest(
+                    password="correct-horse-battery",
+                    transfer_team_to_user_id=member.id,
+                ),
+                db,
+                owner,
+            )
+            retained_scan = (await db.execute(select(Scan))).scalar_one()
+            retained_alert = (await db.execute(select(Alert))).scalar_one()
+            self.assertIsNone(retained_scan.owner_id)
+            self.assertEqual(retained_scan.team_id, team.id)
+            self.assertEqual(retained_alert.owner_id, member.id)
+            self.assertEqual(retained_alert.scan_id, retained_scan.id)
+
+
+
 if __name__ == "__main__":
     unittest.main()
