@@ -78,7 +78,7 @@ export const logoutUser = (refreshToken) => {
 };
 
 // ---- Scanning ----
-export const scanUrl = (url) => client.post("/scan/url", { url });
+export const scanUrl = (url, config = {}) => client.post("/scan/url", { url }, config);
 export const scanSms = (message, sender) => client.post("/scan/sms", { message, sender });
 export const scanEmail = (subject, body, sender) => client.post("/scan/email", { subject, body, sender });
 
