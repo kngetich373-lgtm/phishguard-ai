@@ -162,18 +162,19 @@ async def scan_url(
         )
 
     confidence_category = "low"
-    confidence_score = 0.2
+    confidence_score = None
     confidence_text = "insufficient evidence"
     if ml_result:
         if ml_result["confidence"].startswith("high"):
             confidence_category = "high"
-            confidence_score = 0.8
+            confidence_score = ml_result.get('feature_coverage')
             confidence_text = ml_result["confidence"]
         elif ml_result["confidence"].startswith("medium"):
             confidence_category = "medium"
-            confidence_score = 0.55
+            confidence_score = ml_result.get('feature_coverage')
             confidence_text = ml_result["confidence"]
         else:
+            confidence_score = ml_result.get("feature_coverage")
             confidence_text = ml_result["confidence"]
 
     risk_category = verdict
