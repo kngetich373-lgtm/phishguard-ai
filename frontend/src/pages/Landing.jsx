@@ -77,20 +77,27 @@ export default function Landing() {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-[580px]">
-            <img
-              src="/illustrations/security-orbit.svg"
-              alt="Illustration of a protected digital network and security shield"
-              className="h-auto w-full drop-shadow-sm"
-              width="760"
-              height="600"
-              fetchPriority="high"
-            />
-            <div className="absolute bottom-3 left-2 rounded-2xl border border-[#E8D2C5] bg-[#FFFEFB]/95 p-3 shadow-lg backdrop-blur sm:bottom-8 sm:left-0 sm:p-4">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-orange"><ShieldCheck className="h-5 w-5" /></span>
-                <div><p className="text-xs font-bold text-ink">Layered protection</p><p className="text-[10px] text-ink/50">Illustrative product graphic</p></div>
+            <div className="relative isolate overflow-hidden rounded-[26px] border border-white/70 bg-forest shadow-[0_24px_70px_rgba(23,55,46,0.22)]">
+              <img
+                src="https://images.unsplash.com/photo-1636202493079-22e07050b2ac?auto=format&fit=crop&fm=jpg&q=82&w=1400"
+                alt="A team collaborating at computers in a modern professional workspace"
+                className="h-[300px] w-full object-cover sm:h-[390px] lg:h-[450px]"
+                width="1400"
+                height="1050"
+                fetchPriority="high"
+                decoding="async"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#17372E]/85 via-[#17372E]/10 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F1B18F]">Security is a team effort</p>
+                <p className="mt-2 max-w-sm font-display text-xl font-semibold leading-snug sm:text-2xl">Clarity when every click matters.</p>
+                <p className="mt-2 text-xs text-white/75">Practical protection for links, messages and email.</p>
+              </div>
+              <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full border border-white/30 bg-[#17372E]/75 px-3 py-2 text-[10px] font-semibold text-white backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-[#A7D7B5]" /> Always-on awareness
               </div>
             </div>
+            <div className="absolute -bottom-4 -left-3 -z-10 h-28 w-28 rounded-full bg-orange/25 blur-2xl" />
           </div>
         </div>
       </section>
