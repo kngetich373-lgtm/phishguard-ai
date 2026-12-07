@@ -229,13 +229,25 @@ async def delete_personal_account(
                 detail="Only a team owner can transfer team ownership",
             )
 
-    owned_scan_ids = select(Scan.id).where(Scan.owner_id == user.id)
+    # Scans scoped to a surviving team are team records, not personal records.
+    # Detach their creator before deleting the user so the team retains its history.
+    await db.execute(
+        update(Scan)
+        .where(Scan.owner_id == user.id, Scan.team_id.is_not(None))
+        .values(owner_id=None)
+    )
+    personal_scan_ids = select(Scan.id).where(
+        Scan.owner_id == user.id,
+        Scan.team_id.is_(None),
+    )
     await db.execute(
         delete(Alert).where(
-            (Alert.owner_id == user.id) | Alert.scan_id.in_(owned_scan_ids)
+            (Alert.owner_id == user.id) | Alert.scan_id.in_(personal_scan_ids)
         )
     )
-    await db.execute(delete(Scan).where(Scan.owner_id == user.id))
+    await db.execute(
+        delete(Scan).where(Scan.owner_id == user.id, Scan.team_id.is_(None))
+    )
     await db.execute(delete(ApiKey).where(ApiKey.owner_id == user.id))
     await db.execute(delete(OneTimeToken).where(OneTimeToken.owner_id == user.id))
     await db.execute(delete(RefreshToken).where(RefreshToken.owner_id == user.id))
