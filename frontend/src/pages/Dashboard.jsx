@@ -53,7 +53,7 @@ function Stat({ label, value, accent, icon: Icon, delay }) {
 function VerdictBadge({ verdict }) {
   const map = {
     safe: { label: "Safe", cls: "text-[#287A58] bg-[#287A58]/10 border-[#287A58]/25" },
-    suspicious: { label: "Suspicious", cls: "text-[#D9A441] bg-[#D9A441]/10 border-[#D9A441]/25" },
+    suspicious: { label: "Suspicious", cls: "text-[#B87925] bg-[#B87925]/10 border-[#B87925]/25" },
     malicious: { label: "Malicious", cls: "text-[#B64A3F] bg-[#B64A3F]/10 border-[#B64A3F]/25" },
     very_malicious: { label: "Very Malicious", cls: "text-[#71394B] bg-[#71394B]/10 border-[#71394B]/25" },
   };
