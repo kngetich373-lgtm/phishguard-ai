@@ -122,7 +122,7 @@ export default function UrlScanner() {
   const [error, setError] = useState("");
 
   const handleSubmit = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
     const submittedUrl = url.trim();
     if (!submittedUrl || loading) return;
     setLoading(true);
