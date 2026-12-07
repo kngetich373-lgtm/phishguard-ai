@@ -547,8 +547,9 @@ def _collect_risk_factors(raw_url: str, check_live_signals: bool = True) -> list
             if registered_domain != brand and 0 < dist <= 2:
                 factors.append(RiskFactor(
                     35,
-                    f'Domain closely mimics "{brand}" (possible typosquatting or '
-                    "character-substitution/homoglyph squatting)"
+                    f'Domain "{registered_domain}" is {dist} edit(s) away from protected brand '
+                    f'domain "{brand}" (possible typosquatting or character-substitution/'
+                    "homoglyph squatting)"
                 ))
         normalized_domain = _normalize_homoglyphs(ext.domain)
         normalized_host = _normalize_homoglyphs(host.replace(".", ""))
