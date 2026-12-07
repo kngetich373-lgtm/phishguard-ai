@@ -197,7 +197,7 @@ async def scan_url(
     score_breakdown = {
         "raw_points": raw_points,
         "score_cap": 100.0,
-        "final_score": round(max(0.0, min(100.0, raw_points)), 1),
+        "final_score": round(float(report["risk_percentage"]), 1),
         "triggered_signal_count": triggered_count,
         "degraded_adjustment_points": 0.0,
         "degraded_adjustment_explanation": (
