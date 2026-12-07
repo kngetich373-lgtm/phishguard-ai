@@ -179,6 +179,31 @@ async def scan_url(
     risk_category = verdict
     duration_ms = round((time.monotonic() - started) * 1000)
 
+    risk_factors = [
+        {
+            **factor,
+            "evidence": factor.get("evidence") or factor.get("reason"),
+            "source": factor.get("source") or (
+                "ml_model" if factor.get("reason", "").startswith("ML classifier") else "heuristic"
+            ),
+        }
+        for factor in report.get("factors", [])
+    ]
+    raw_points = round(sum(
+        max(0.0, float(factor.get("points", 0))) for factor in risk_factors
+    ), 1)
+    triggered_count = sum(1 for factor in risk_factors if float(factor.get("points", 0)) > 0)
+    score_breakdown = {
+        "raw_points": raw_points,
+        "score_cap": 100.0,
+        "final_score": round(max(0.0, min(100.0, raw_points)), 1),
+        "triggered_signal_count": triggered_count,
+        "degraded_adjustment_points": 0.0,
+        "degraded_adjustment_explanation": (
+            "No risk points are added solely because a lookup failed. Missing checks reduce evidence coverage and are shown separately."
+        ),
+        "factors": risk_factors,
+    }
     return ScanResult(
         id=scan.id,
         scan_type=scan.scan_type.value,
@@ -186,18 +211,20 @@ async def scan_url(
         verdict=scan.verdict.value,
         risk_score=scan.risk_score,
         reasons=reasons,
-        risk_factors=[
-            {
-                **factor,
-                "evidence": factor.get("reason"),
-                "source": "ml_model" if factor.get("reason", "").startswith("ML classifier") else "heuristic",
-            }
-            for factor in report.get("factors", [])
-        ],
-        raw_risk_points=report.get("raw_total_points", sum(
-            float(factor.get("points", 0)) for factor in report.get("factors", [])
-        )),
+        risk_factors=risk_factors,
+        raw_risk_points=raw_points,
         score_cap=100.0,
+        triggered_signal_count=triggered_count,
+        score_breakdown=score_breakdown,
+        ml_probability_interpretation=(
+            f"{ml_result['phishing_probability'] * 100:.1f}% phishing probability and "
+            f"{(1 - ml_result['phishing_probability']) * 100:.1f}% legitimate probability"
+            if ml_result else "ML probability unavailable; heuristic scoring used"
+        ),
+        confidence_definition=(
+            "Confidence measures the proportion of live/network feature checks that resolved successfully. "
+            "It is not the ML phishing probability or a guarantee that the verdict is correct."
+        ),
         created_at=scan.created_at,
         normalized_url=normalized_url,
         risk_category=risk_category,
