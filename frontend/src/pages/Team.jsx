@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Users, UserPlus, UserMinus } from "lucide-react";
-import { fetchMyTeam, inviteMember, removeTeamMember, updateTeamMemberRole } from "../api/client";
+import { fetchMyTeam, inviteMember, removeTeamMember, updateTeamMemberRole, transferTeamOwnership } from "../api/client";
 import { Card, Button } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 
 export default function Team() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [team, setTeam] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -47,6 +49,19 @@ export default function Team() {
     } catch (err) {
       setError(err.response?.data?.detail || "Could not update that role.");
       load();
+    }
+  };
+
+  const handleTransferOwnership = async (member) => {
+    if (!window.confirm(`Transfer team ownership to ${member.email}? Both accounts will be signed out.`)) return;
+    setError("");
+    setNotice("");
+    try {
+      await transferTeamOwnership(member.id);
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (err) {
+      setError(err.response?.data?.detail || "Could not transfer team ownership.");
     }
   };
 
@@ -92,6 +107,11 @@ export default function Team() {
                   </div>
                   <div className="flex items-center gap-2">
                     {!member.is_email_verified && <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">INVITED</span>}
+                    {user?.team_role === "owner" && member.id !== user.id && member.is_email_verified && (
+                      <button type="button" onClick={() => handleTransferOwnership(member)} className="text-[11px] font-semibold text-brand hover:underline">
+                        Transfer owner
+                      </button>
+                    )}
                     <span className="text-[11px] font-semibold text-ink/55 bg-ink/[0.05] px-2 py-0.5 rounded-full">{(member.team_role || (member.is_admin ? "owner" : "analyst")).toUpperCase()}</span>
                     {(user?.team_role === "owner" || user?.team_role === "admin") && member.id !== user.id && member.team_role !== "owner" && (
                       <select aria-label={`Role for ${member.email}`} value={member.team_role || "analyst"} onChange={(e) => handleRoleChange(member, e.target.value)} className="border border-line rounded-md px-2 py-1 text-xs bg-white">
