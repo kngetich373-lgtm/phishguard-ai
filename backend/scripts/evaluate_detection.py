@@ -17,7 +17,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Evaluate URL detection offline against a labelled CSV dataset."
     )
-    parser.add_argument("dataset", help="CSV file containing url,label columns")
+    parser.add_argument("dataset", help="CSV file containing the fields required for the selected scan type")
+    parser.add_argument("--type", choices=("url", "sms", "email"), default="url", help="Detection engine to evaluate")
     parser.add_argument(
         "--include-results",
         action="store_true",
@@ -25,7 +26,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     try:
-        report = evaluate_csv(args.dataset)
+        report = evaluate_csv(args.dataset, scan_type=args.type)
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"Evaluation failed: {exc}", file=sys.stderr)
         return 2
