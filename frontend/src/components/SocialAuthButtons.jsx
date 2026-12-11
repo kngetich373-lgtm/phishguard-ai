@@ -25,7 +25,7 @@ export default function SocialAuthButtons() {
   if (!providers || (!providers.google && !providers.github)) return null;
 
   const start = (provider) => {
-    window.location.assign(`/api/auth/oauth/${provider}`);
+    window.location.assign(`${client.defaults.baseURL}/auth/oauth/${provider}`);
   };
   const buttonClass = "w-full flex items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] py-3 text-[13px] font-medium text-white/85 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-emerald-400/40";
 
