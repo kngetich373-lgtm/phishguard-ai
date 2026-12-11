@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     password_reset_expire_minutes: int = Field(default=30, ge=1, le=1440)
     email_verification_expire_hours: int = Field(default=24, ge=1, le=168)
     email_verification_required: bool = False
+    scan_retention_days: int = Field(default=0, ge=0, le=3650, validation_alias="SCAN_RETENTION_DAYS")
 
     frontend_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
