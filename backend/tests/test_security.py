@@ -88,6 +88,54 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(accepted.status_code, 200, accepted.text)
         return invitation.json(), accepted.json()
 
+    def test_team_owner_can_transfer_ownership_and_revoke_both_sessions(self):
+        owner_email, owner = self.register(team_name="Transfer Test Team")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, full_name="Future Owner")
+
+        transfer = self.client.post(
+            "/api/team/transfer-ownership",
+            headers=owner_auth,
+            json={"new_owner_id": member["user"]["id"]},
+        )
+        self.assertEqual(transfer.status_code, 200, transfer.text)
+        self.assertIn("must sign in again", transfer.json()["message"])
+
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=owner_auth).status_code,
+            401,
+        )
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=member_auth).status_code,
+            401,
+        )
+
+        owner_login = self.client.post(
+            "/api/auth/login",
+            json={"email": owner_email, "password": "a-strong-test-password"},
+        )
+        member_login = self.client.post(
+            "/api/auth/login",
+            json={"email": member["user"]["email"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(owner_login.status_code, 200, owner_login.text)
+        self.assertEqual(member_login.status_code, 200, member_login.text)
+        self.assertEqual(owner_login.json()["user"]["team_role"], "admin")
+        self.assertEqual(member_login.json()["user"]["team_role"], "owner")
+
+    def test_non_owner_cannot_transfer_team_ownership(self):
+        owner_email, owner = self.register(team_name="Role Test Team")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, full_name="Analyst")
+        member_auth = {"Authorization": f"Bearer {member['access_token']}"}
+        response = self.client.post(
+            "/api/team/transfer-ownership",
+            headers=member_auth,
+            json={"new_owner_id": owner["user"]["id"]},
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_auth_required_expired_token_rejected_and_security_headers_present(self):
         self.assertEqual(self.client.get("/api/reports/history").status_code, 401)
         self.assertEqual(
