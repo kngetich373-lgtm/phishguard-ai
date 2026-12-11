@@ -83,17 +83,42 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function Dashboard() {
   const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetchSummary().then((res) => setSummary(res.data)).catch(() => {});
-  }, []);
+  const loadSummary = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetchSummary();
+      setSummary(response.data);
+    } catch {
+      setError("Dashboard data could not be loaded. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  if (!summary) {
+  useEffect(() => { loadSummary(); }, []);
+
+  if (loading && !summary) {
     return (
       <div className="min-h-screen bg-[#F7F4ED] flex items-center justify-center">
         <div className="flex items-center gap-3 text-[#6F7971] text-[14px]">
-          <Activity className="w-4 h-4 animate-pulse text-[#C7653D]" />
-          Loading dashboard…
+          <Activity className="w-4 h-4 animate-pulse text-[#C7653D]" />Loading dashboard…
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !summary) {
+    return (
+      <div className="min-h-screen bg-[#F7F4ED] flex items-center justify-center px-6">
+        <div className="max-w-md rounded-xl border border-[#E8E2D8] bg-[#FFFEFB] p-7 text-center">
+          <p role="alert" className="text-sm text-[#71394B]">{error}</p>
+          <button type="button" onClick={loadSummary} disabled={loading} className="mt-4 rounded-lg bg-[#287A58] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            {loading ? "Retrying…" : "Retry"}
+          </button>
         </div>
       </div>
     );
@@ -121,6 +146,7 @@ export default function Dashboard() {
       <div className="pointer-events-none fixed -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-orange/[0.08] blur-[120px] rounded-full" />
 
       <div className="relative mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
+        {error && <div role="alert" className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-[#B64A3F]/30 bg-white p-3 text-sm text-[#71394B]"><span>{error} Showing the last successfully loaded data.</span><button type="button" onClick={loadSummary} className="font-semibold underline">Retry</button></div>}
         <div className="flex items-center gap-3 mb-1">
           <div className="relative w-9 h-9 flex items-center justify-center">
             <span className="absolute inset-0 rounded-full border border-orange/30" style={{ animation: "radarPulse 2.4s ease-out infinite" }} />

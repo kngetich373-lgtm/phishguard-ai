@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -29,6 +29,10 @@ function AppShell({ children }) {
   );
 }
 
+function ProtectedPage({ children }) {
+  return <AppShell><ProtectedRoute>{children}</ProtectedRoute></AppShell>;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -44,13 +48,13 @@ export default function App() {
       <Route path="/scan/url" element={<AppShell><UrlScanner /></AppShell>} />
       <Route path="/scan/sms" element={<AppShell><SmsAnalyzer /></AppShell>} />
       <Route path="/scan/email" element={<AppShell><EmailScanner /></AppShell>} />
-      <Route path="/alerts" element={<AppShell><Alerts /></AppShell>} />
-
-      <Route path="/dashboard" element={<AppShell><ProtectedRoute><Dashboard /></ProtectedRoute></AppShell>} />
-      <Route path="/reports" element={<AppShell><ProtectedRoute><Reports /></ProtectedRoute></AppShell>} />
-      <Route path="/team" element={<AppShell><ProtectedRoute><Team /></ProtectedRoute></AppShell>} />
-      <Route path="/api-access" element={<AppShell><ProtectedRoute><ApiAccess /></ProtectedRoute></AppShell>} />
-      <Route path="/privacy" element={<AppShell><ProtectedRoute><Privacy /></ProtectedRoute></AppShell>} />
+      <Route path="/alerts" element={<ProtectedPage><Alerts /></ProtectedPage>} />
+      <Route path="/dashboard" element={<ProtectedPage><Dashboard /></ProtectedPage>} />
+      <Route path="/reports" element={<ProtectedPage><Reports /></ProtectedPage>} />
+      <Route path="/team" element={<ProtectedPage><Team /></ProtectedPage>} />
+      <Route path="/api-access" element={<ProtectedPage><ApiAccess /></ProtectedPage>} />
+      <Route path="/privacy" element={<ProtectedPage><Privacy /></ProtectedPage>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

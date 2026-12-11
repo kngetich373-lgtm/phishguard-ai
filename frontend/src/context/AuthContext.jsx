@@ -8,18 +8,23 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const handleSessionExpired = () => setUser(null);
+    window.addEventListener("phishguard:session-expired", handleSessionExpired);
+
     const token = localStorage.getItem("pg_token");
     if (!token) {
       setLoading(false);
-      return;
+    } else {
+      fetchMe()
+        .then((res) => setUser(res.data))
+        .catch(() => {
+          localStorage.removeItem("pg_token");
+          localStorage.removeItem("pg_refresh_token");
+          setUser(null);
+        })
+        .finally(() => setLoading(false));
     }
-    fetchMe()
-      .then((res) => setUser(res.data))
-      .catch(() => {
-        localStorage.removeItem("pg_token");
-        localStorage.removeItem("pg_refresh_token");
-      })
-      .finally(() => setLoading(false));
+    return () => window.removeEventListener("phishguard:session-expired", handleSessionExpired);
   }, []);
 
   const login = (token, userData, refreshToken) => {
@@ -34,10 +39,11 @@ export function AuthProvider({ children }) {
       await logoutUser(refreshToken);
     } catch (error) {
       console.error("Could not revoke the server session during logout", error);
+    } finally {
+      localStorage.removeItem("pg_refresh_token");
+      localStorage.removeItem("pg_token");
+      setUser(null);
     }
-    localStorage.removeItem("pg_refresh_token");
-    localStorage.removeItem("pg_token");
-    setUser(null);
   };
 
   return (
