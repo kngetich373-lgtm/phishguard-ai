@@ -114,13 +114,14 @@ def predict_url(raw_url: str, check_live_signals: bool = True) -> dict:
         "phishing_probability": round(p, 4),
         "predicted_label": label,
         "confidence": confidence,
+        "feature_coverage": round(known_ratio, 4),
         "model_name": model_name,
         "model_version": str(model_version),
         "features_used": feats,
     }
 
 
-def ml_to_risk_factor(ml_result: dict) -> dict | None:
+def ml_to_risk_factor(ml_result: dict) -> dict:
     """
     Convert an ML prediction into a {"points", "reason"} dict compatible
     with generate_report_with_reputation()'s reputation_factor argument in
@@ -147,12 +148,15 @@ def ml_to_risk_factor(ml_result: dict) -> dict | None:
     else:  # low confidence, incl. offline mode
         max_points = 15
 
-    if p < 0.2:
-        return None  # model confidently says clean; add nothing
-    points = round(p * max_points, 1)
+    points = round(p * max_points, 1) if p >= 0.2 else 0.0
     reason = (
-        f"ML classifier ({ml_result['model_name']}, trained on 88k labeled "
-        f"URLs) estimates a {p*100:.1f}% probability this is phishing "
-        f"[confidence: {confidence}]"
+        f"ML classifier ({ml_result['model_name']}) estimates a {p*100:.1f}% "
+        f"phishing probability ({(1-p)*100:.1f}% legitimate probability); "
+        f"confidence reflects live-feature coverage: {confidence}"
     )
-    return {"points": points, "reason": reason}
+    return {
+        "points": points,
+        "reason": reason,
+        "source": "ml_model",
+        "evidence": reason,
+    }

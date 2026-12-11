@@ -36,7 +36,7 @@ export function Stat({ label, value, accent }) {
 export function Button({ children, variant = "primary", className = "", ...props }) {
   const base = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13.5px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50";
   const variants = {
-    primary: "bg-brand text-white hover:bg-brand-dark",
+    primary: "bg-forest text-white shadow-sm hover:bg-forest-deep active:translate-y-px",
     secondary: "border border-line bg-white text-ink hover:bg-surface",
     ghost: "text-ink/60 hover:bg-ink/[0.04] hover:text-ink",
   };

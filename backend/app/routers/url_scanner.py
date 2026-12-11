@@ -29,7 +29,7 @@ def normalize_and_validate_url(raw_url: str) -> str:
     if len(url) > 2048:
         raise ValueError("URL exceeds the 2048-character limit")
     if "://" not in url:
-        url = "http://" + url
+        url = "https://" + url
     parsed = urlsplit(url)
     if parsed.scheme.lower() not in {"http", "https"}:
         raise ValueError("Only HTTP and HTTPS URLs are supported")
@@ -162,23 +162,49 @@ async def scan_url(
         )
 
     confidence_category = "low"
-    confidence_score = 0.2
+    confidence_score = None
     confidence_text = "insufficient evidence"
     if ml_result:
         if ml_result["confidence"].startswith("high"):
             confidence_category = "high"
-            confidence_score = 0.8
+            confidence_score = ml_result.get('feature_coverage')
             confidence_text = ml_result["confidence"]
         elif ml_result["confidence"].startswith("medium"):
             confidence_category = "medium"
-            confidence_score = 0.55
+            confidence_score = ml_result.get('feature_coverage')
             confidence_text = ml_result["confidence"]
         else:
+            confidence_score = ml_result.get("feature_coverage")
             confidence_text = ml_result["confidence"]
 
     risk_category = verdict
     duration_ms = round((time.monotonic() - started) * 1000)
 
+    risk_factors = [
+        {
+            **factor,
+            "evidence": factor.get("evidence") or factor.get("reason"),
+            "source": factor.get("source") or (
+                "ml_model" if factor.get("reason", "").startswith("ML classifier") else "heuristic"
+            ),
+        }
+        for factor in report.get("factors", [])
+    ]
+    raw_points = round(sum(
+        max(0.0, float(factor.get("points", 0))) for factor in risk_factors
+    ), 1)
+    triggered_count = sum(1 for factor in risk_factors if float(factor.get("points", 0)) > 0)
+    score_breakdown = {
+        "raw_points": raw_points,
+        "score_cap": 100.0,
+        "final_score": round(float(report["risk_percentage"]), 1),
+        "triggered_signal_count": triggered_count,
+        "degraded_adjustment_points": 0.0,
+        "degraded_adjustment_explanation": (
+            "No risk points are added solely because a lookup failed. Missing checks reduce evidence coverage and are shown separately."
+        ),
+        "factors": risk_factors,
+    }
     return ScanResult(
         id=scan.id,
         scan_type=scan.scan_type.value,
@@ -186,6 +212,20 @@ async def scan_url(
         verdict=scan.verdict.value,
         risk_score=scan.risk_score,
         reasons=reasons,
+        risk_factors=risk_factors,
+        raw_risk_points=raw_points,
+        score_cap=100.0,
+        triggered_signal_count=triggered_count,
+        score_breakdown=score_breakdown,
+        ml_probability_interpretation=(
+            f"{ml_result['phishing_probability'] * 100:.1f}% phishing probability and "
+            f"{(1 - ml_result['phishing_probability']) * 100:.1f}% legitimate probability"
+            if ml_result else "ML probability unavailable; heuristic scoring used"
+        ),
+        confidence_definition=(
+            "Confidence measures the proportion of live/network feature checks that resolved successfully. "
+            "It is not the ML phishing probability or a guarantee that the verdict is correct."
+        ),
         created_at=scan.created_at,
         normalized_url=normalized_url,
         risk_category=risk_category,

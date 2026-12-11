@@ -547,8 +547,9 @@ def _collect_risk_factors(raw_url: str, check_live_signals: bool = True) -> list
             if registered_domain != brand and 0 < dist <= 2:
                 factors.append(RiskFactor(
                     35,
-                    f'Domain closely mimics "{brand}" (possible typosquatting or '
-                    "character-substitution/homoglyph squatting)"
+                    f'Domain "{registered_domain}" is {dist} edit(s) away from protected brand '
+                    f'domain "{brand}" (possible typosquatting or character-substitution/'
+                    "homoglyph squatting)"
                 ))
         normalized_domain = _normalize_homoglyphs(ext.domain)
         normalized_host = _normalize_homoglyphs(host.replace(".", ""))
@@ -751,11 +752,14 @@ def generate_report(raw_url: str, check_live_signals: bool = True) -> dict:
             "points": f.points,
             "weight_percent": round((f.points / raw_total * 100), 1) if raw_total else 0.0,
             "reason": f.reason,
+            "evidence": f.reason,
+            "source": "heuristic",
         }
         for f in ranked
     ]
     for f in informational:
-        breakdown.append({"points": 0, "weight_percent": 0.0, "reason": f.reason})
+        breakdown.append({"points": 0, "weight_percent": 0.0, "reason": f.reason,
+                          "evidence": f.reason, "source": "heuristic"})
 
     if not ranked:
         summary = f"{risk_percentage:.0f}% risk score - no known phishing indicators detected."
@@ -773,9 +777,13 @@ def generate_report(raw_url: str, check_live_signals: bool = True) -> dict:
     return {
         "url": raw_url,
         "risk_percentage": risk_percentage,
+        "raw_total_points": round(raw_total, 1),
+        "score_cap": 100.0,
         "verdict": verdict,
         "summary": summary,
         "factors": breakdown,
+        "triggered_signal_count": len(scored_factors),
+        "degraded_adjustment_points": 0.0,
     }
 
 
@@ -800,21 +808,34 @@ def generate_report_with_reputation(raw_url: str, reputation_factor: dict | None
     points = reputation_factor["points"]
     reason = reputation_factor["reason"]
     old_total = sum(f["points"] for f in report["factors"] if f["points"] > 0)
-    new_total = max(0.0, min(100.0, old_total + points))
+    raw_total = max(0.0, old_total + points)
+    capped_total = min(100.0, raw_total)
 
-    factors = [f for f in report["factors"] if f["points"] > 0]
-    factors.append({"points": points, "reason": reason, "weight_percent": 0.0})
+    # Keep zero-point observations: they explain missing/negative evidence and
+    # must remain visible without inflating the triggered-signal count.
+    factors = list(report["factors"])
+    factors.append({
+        "points": points,
+        "reason": reason,
+        "evidence": reason,
+        "source": reputation_factor.get("source", "reputation"),
+        "weight_percent": 0.0,
+    })
     factors.sort(key=lambda f: f["points"], reverse=True)
     for f in factors:
-        f["weight_percent"] = round((f["points"] / new_total * 100), 1) if new_total else 0.0
+        f["weight_percent"] = round((f["points"] / raw_total * 100), 1) if raw_total and f["points"] > 0 else 0.0
 
-    rounded_total = round(new_total, 1)
-    if new_total > 0 and rounded_total == 0:
+    rounded_total = round(capped_total, 1)
+    if raw_total > 0 and rounded_total == 0:
         rounded_total = 0.1
     report["risk_percentage"] = rounded_total
+    report["raw_total_points"] = round(raw_total, 1)
+    report["score_cap"] = 100.0
     report["verdict"] = classify_score(rounded_total)
     report["factors"] = factors
-    top = factors[0]
+    report["triggered_signal_count"] = sum(1 for factor in factors if float(factor.get("points", 0)) > 0)
+    report["degraded_adjustment_points"] = 0.0
+    top = next((factor for factor in factors if float(factor.get("points", 0)) > 0), factors[0])
     lead = top['reason'] if top['reason'][:2].isupper() else f"{top['reason'][0].lower()}{top['reason'][1:]}"
     report["summary"] = f"{rounded_total:g}% risk score, primarily because {lead}."
     return report

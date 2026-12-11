@@ -25,7 +25,7 @@ const NAV = [
 function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-600 text-white shadow-sm">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-forest text-white shadow-sm">
         <ShieldCheck className="h-5 w-5" strokeWidth={2.2} />
       </span>
       <span className="font-display text-[16px] font-semibold tracking-tight text-ink">PhishGuard AI</span>
@@ -48,7 +48,7 @@ export default function Sidebar() {
       <button
         type="button"
         onClick={() => { logout(); navigate("/"); close(); }}
-        className="rounded-lg p-2 text-ink/50 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+        className="rounded-lg p-2 text-ink/50 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange"
         title="Log out"
         aria-label="Log out"
       >
@@ -56,7 +56,7 @@ export default function Sidebar() {
       </button>
     </div>
   ) : (
-    <button type="button" onClick={() => { navigate("/login"); close(); }} className="w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+    <button type="button" onClick={() => { navigate("/login"); close(); }} className="w-full rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-forest-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange">
       Log in
     </button>
   );
@@ -72,8 +72,8 @@ export default function Sidebar() {
                 key={to}
                 to={to}
                 onClick={close}
-                className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 ${
-                  isActive ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100" : "text-ink/65 hover:bg-ink/[0.04] hover:text-ink"
+                className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange ${
+                  isActive ? "bg-sage-soft text-forest ring-1 ring-sage/40" : "text-ink/65 hover:bg-ink/[0.04] hover:text-ink"
                 }`}
               >
                 <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={2} />
@@ -88,12 +88,12 @@ export default function Sidebar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-line bg-white/95 px-4 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-line bg-[#FFFEFB]/95 px-4 backdrop-blur md:hidden">
         <Brand />
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="grid h-11 w-11 place-items-center rounded-xl text-ink hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+          className="grid h-11 w-11 place-items-center rounded-xl text-ink hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange"
           aria-label="Open navigation"
           aria-expanded={open}
           aria-controls="mobile-navigation"
@@ -102,7 +102,7 @@ export default function Sidebar() {
         </button>
       </header>
 
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-[#FFFEFB] md:flex">
         <div className="border-b border-line px-6 py-5"><Brand /></div>
         {navigation}
         <div className="border-t border-line px-4 py-4">{account}</div>
@@ -110,11 +110,11 @@ export default function Sidebar() {
 
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="presentation">
-          <button type="button" className="absolute inset-0 bg-slate-950/45" onClick={close} aria-label="Close navigation overlay" />
-          <aside id="mobile-navigation" className="absolute inset-y-0 left-0 flex w-[min(84vw,320px)] flex-col border-r border-line bg-white shadow-2xl" aria-label="Mobile navigation">
+          <button type="button" className="absolute inset-0 bg-[#17372E]/55" onClick={close} aria-label="Close navigation overlay" />
+          <aside id="mobile-navigation" className="absolute inset-y-0 left-0 flex w-[min(84vw,320px)] flex-col border-r border-line bg-[#FFFEFB] shadow-2xl" aria-label="Mobile navigation">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <Brand />
-              <button type="button" onClick={close} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600" aria-label="Close navigation">
+              <button type="button" onClick={close} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange" aria-label="Close navigation">
                 <X className="h-5 w-5" />
               </button>
             </div>
