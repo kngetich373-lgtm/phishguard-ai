@@ -125,8 +125,8 @@ export default function Privacy() {
   };
 
   return (
-    <div className="min-h-full bg-surface">
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-12">
+    <main className="pg-page">
+      <div className="pg-container max-w-4xl">
         <div className="mb-8 flex items-start gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-800">
             <ShieldCheck className="h-5 w-5" />
