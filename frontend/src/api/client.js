@@ -5,6 +5,14 @@ const client = axios.create({
 });
 let refreshRequest = null;
 
+function expireSession() {
+  localStorage.removeItem("pg_token");
+  localStorage.removeItem("pg_refresh_token");
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("pg:session-expired"));
+  }
+}
+
 client.interceptors.request.use((config) => {
   const token = localStorage.getItem("pg_token");
   if (token) {
@@ -21,7 +29,6 @@ client.interceptors.response.use(
     if (
       error.response?.status !== 401 ||
       !original ||
-      original._retry ||
       path.includes("/auth/login") ||
       path.includes("/auth/register") ||
       path.includes("/auth/refresh") ||
@@ -30,8 +37,19 @@ client.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // A retried request that is still unauthorized means the refreshed
+    // session is not valid; do not leave the UI in an authenticated state.
+    if (original._retry) {
+      expireSession();
+      return Promise.reject(error);
+    }
+
     const refreshToken = localStorage.getItem("pg_refresh_token");
-    if (!refreshToken) return Promise.reject(error);
+    if (!refreshToken) {
+      expireSession();
+      return Promise.reject(error);
+    }
+
     original._retry = true;
     try {
       if (!refreshRequest) {
@@ -43,13 +61,16 @@ client.interceptors.response.use(
           });
       }
       const tokens = await refreshRequest;
+      if (!tokens?.access_token || !tokens?.refresh_token) {
+        throw new Error("The refresh endpoint returned an incomplete token response");
+      }
       localStorage.setItem("pg_token", tokens.access_token);
       localStorage.setItem("pg_refresh_token", tokens.refresh_token);
+      original.headers = original.headers || {};
       original.headers.Authorization = `Bearer ${tokens.access_token}`;
       return client(original);
     } catch (refreshError) {
-      localStorage.removeItem("pg_token");
-      localStorage.removeItem("pg_refresh_token");
+      expireSession();
       return Promise.reject(refreshError);
     }
   },
@@ -91,21 +112,18 @@ export const fetchSummary = () => client.get("/reports/summary");
 export const fetchHistory = () => client.get("/reports/history");
 export const fetchApiKeys = () => client.get("/reports/api-keys");
 export const createApiKey = (label) => client.post("/reports/api-keys", null, { params: { label } });
+export const revokeApiKey = (id) => client.delete(`/reports/api-keys/${id}`);
 
 // ---- Team ----
 export const fetchMyTeam = () => client.get("/team/me");
 export const inviteMember = (payload) => client.post("/team/invite", payload);
-
 export const acceptTeamInvite = (payload) => client.post("/team/invite/accept", payload);
 export const removeTeamMember = (memberId) => client.delete(`/team/members/${memberId}`);
-
 export const updateTeamMemberRole = (memberId, role) => client.patch(`/team/members/${memberId}/role`, { role });
 
 export const confirmEmailVerification = (token) => client.post("/auth/email-verification/confirm", { token });
-
 export const requestPasswordReset = (email) => client.post("/auth/password-reset/request", { email });
 export const confirmPasswordReset = (token, new_password) => client.post("/auth/password-reset/confirm", { token, new_password });
-
 
 // ---- Privacy ----
 export const exportPersonalData = () => client.get("/privacy/export", { responseType: "blob" });
