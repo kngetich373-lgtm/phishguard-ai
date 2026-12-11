@@ -23,4 +23,4 @@ USER 10001:10001
 
 EXPOSE 8000
 
-CMD ["python", "-m", "app.run"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.run"]
