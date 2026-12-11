@@ -8,34 +8,28 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const handleSessionExpired = () => {
-      setUser(null);
-      setLoading(false);
-    };
-    window.addEventListener("pg:session-expired", handleSessionExpired);
+    const handleSessionExpired = () => setUser(null);
+    window.addEventListener("phishguard:session-expired", handleSessionExpired);
 
     const token = localStorage.getItem("pg_token");
     if (!token) {
       setLoading(false);
-      return () => window.removeEventListener("pg:session-expired", handleSessionExpired);
+    } else {
+      fetchMe()
+        .then((res) => setUser(res.data))
+        .catch(() => {
+          localStorage.removeItem("pg_token");
+          localStorage.removeItem("pg_refresh_token");
+          setUser(null);
+        })
+        .finally(() => setLoading(false));
     }
-
-    fetchMe()
-      .then((res) => setUser(res.data))
-      .catch(() => {
-        localStorage.removeItem("pg_token");
-        localStorage.removeItem("pg_refresh_token");
-        setUser(null);
-      })
-      .finally(() => setLoading(false));
-
-    return () => window.removeEventListener("pg:session-expired", handleSessionExpired);
+    return () => window.removeEventListener("phishguard:session-expired", handleSessionExpired);
   }, []);
 
   const login = (token, userData, refreshToken) => {
     localStorage.setItem("pg_token", token);
     if (refreshToken) localStorage.setItem("pg_refresh_token", refreshToken);
-    else localStorage.removeItem("pg_refresh_token");
     setUser(userData);
   };
 
