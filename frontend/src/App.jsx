@@ -29,6 +29,20 @@ function AppShell({ children }) {
   );
 }
 
+function NotFound() {
+  return (
+    <AppShell>
+      <div className="mx-auto max-w-xl px-6 py-20 text-center">
+        <h1 className="font-display text-2xl font-semibold text-ink">Page not found</h1>
+        <p className="mt-2 text-sm text-ink/55">The page you requested does not exist or may have moved.</p>
+        <a className="mt-6 inline-flex rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white" href="/">
+          Return to PhishGuard
+        </a>
+      </div>
+    </AppShell>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
@@ -44,13 +58,14 @@ export default function App() {
       <Route path="/scan/url" element={<AppShell><UrlScanner /></AppShell>} />
       <Route path="/scan/sms" element={<AppShell><SmsAnalyzer /></AppShell>} />
       <Route path="/scan/email" element={<AppShell><EmailScanner /></AppShell>} />
-      <Route path="/alerts" element={<AppShell><Alerts /></AppShell>} />
+      <Route path="/alerts" element={<AppShell><ProtectedRoute><Alerts /></ProtectedRoute></AppShell>} />
 
       <Route path="/dashboard" element={<AppShell><ProtectedRoute><Dashboard /></ProtectedRoute></AppShell>} />
       <Route path="/reports" element={<AppShell><ProtectedRoute><Reports /></ProtectedRoute></AppShell>} />
       <Route path="/team" element={<AppShell><ProtectedRoute><Team /></ProtectedRoute></AppShell>} />
       <Route path="/api-access" element={<AppShell><ProtectedRoute><ApiAccess /></ProtectedRoute></AppShell>} />
       <Route path="/privacy" element={<AppShell><ProtectedRoute><Privacy /></ProtectedRoute></AppShell>} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
