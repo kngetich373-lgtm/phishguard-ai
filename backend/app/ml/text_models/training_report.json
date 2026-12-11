@@ -1,0 +1,139 @@
+{
+  "generated_at": "2026-12-11T12:59:25.585404+00:00",
+  "model_version": "1.0.0",
+  "results": [
+    {
+      "channel": "sms",
+      "artifact": "sms_text_model.joblib",
+      "model_name": "TF-IDF word+character LogisticRegression",
+      "model_version": "1.0.0",
+      "threshold": 0.3033,
+      "dataset": {
+        "id": "rasheq/scam-shield-sms",
+        "license": "CC-BY-4.0",
+        "citation": "Agarwal et al., IMC 2025; Mishra & Soni, Mendeley Data 2022",
+        "notes": "English-only corpus. Validation/test safe examples are mainly personal chats, not modern service notifications.",
+        "split_policy": "upstream train/validation/test; no messages or message templates cross splits",
+        "rows": {
+          "train": 44130,
+          "validation": 2126,
+          "test": 2126
+        }
+      },
+      "validation_rows": 2126,
+      "test_metrics": {
+        "rows": 2126,
+        "accuracy": 0.9431,
+        "precision_phishing": 0.9439,
+        "recall_phishing": 0.9704,
+        "f1_phishing": 0.957,
+        "roc_auc": 0.9862,
+        "average_precision": 0.9914,
+        "brier_score": 0.0438,
+        "classification_report": {
+          "legitimate": {
+            "precision": 0.9415121255349501,
+            "recall": 0.8918918918918919,
+            "f1-score": 0.916030534351145,
+            "support": 740.0
+          },
+          "phishing": {
+            "precision": 0.9438596491228071,
+            "recall": 0.9704184704184704,
+            "f1-score": 0.9569548203486303,
+            "support": 1386.0
+          },
+          "accuracy": 0.9430856067732831,
+          "macro avg": {
+            "precision": 0.9426858873288786,
+            "recall": 0.9311551811551811,
+            "f1-score": 0.9364926773498876,
+            "support": 2126.0
+          },
+          "weighted avg": {
+            "precision": 0.943042543076234,
+            "recall": 0.9430856067732831,
+            "f1-score": 0.9427102429083015,
+            "support": 2126.0
+          }
+        }
+      }
+    },
+    {
+      "channel": "email",
+      "artifact": "email_text_model.joblib",
+      "model_name": "TF-IDF word+character LogisticRegression",
+      "model_version": "1.0.0",
+      "threshold": 0.5057,
+      "dataset": {
+        "id": "kudzaiprichard/aura-phishing-email-corpus",
+        "license": "CC-BY-4.0",
+        "citation": "Champa, Rabbi & Zibran, Phishing Email Curated Datasets, Zenodo, DOI 10.5281/zenodo.8339691",
+        "files": [
+          "CEAS_08.csv",
+          "Nazario.csv",
+          "Nazario_5.csv",
+          "Nigerian_5.csv",
+          "Nigerian_Fraud.csv",
+          "SpamAssasin.csv",
+          "TREC_07.csv"
+        ],
+        "deduplication": "exact normalized text duplicates removed before split",
+        "split_policy": "entire source CSV files held out for final test; validation stratified from training sources",
+        "rows": {
+          "train": 51162,
+          "validation": 11231,
+          "test": 35902
+        },
+        "test_sources": [
+          "CEAS_08.csv",
+          "Nazario.csv"
+        ],
+        "train_sources": [
+          "Nazario_5.csv",
+          "Nigerian_5.csv",
+          "SpamAssasin.csv",
+          "TREC_07.csv"
+        ]
+      },
+      "validation_rows": 11231,
+      "test_metrics": {
+        "rows": 35902,
+        "accuracy": 0.9145,
+        "precision_phishing": 0.9243,
+        "recall_phishing": 0.9102,
+        "f1_phishing": 0.9172,
+        "roc_auc": 0.952,
+        "average_precision": 0.9666,
+        "brier_score": 0.0738,
+        "classification_report": {
+          "legitimate": {
+            "precision": 0.9041878535108268,
+            "recall": 0.9191543733302358,
+            "f1-score": 0.9116096886610409,
+            "support": 17218.0
+          },
+          "phishing": {
+            "precision": 0.9243437143323007,
+            "recall": 0.9102440590879898,
+            "f1-score": 0.9172397055254429,
+            "support": 18684.0
+          },
+          "accuracy": 0.9145172970865133,
+          "macro avg": {
+            "precision": 0.9142657839215638,
+            "recall": 0.9146992162091128,
+            "f1-score": 0.9144246970932419,
+            "support": 35902.0
+          },
+          "weighted avg": {
+            "precision": 0.91467729988118,
+            "recall": 0.9145172970865133,
+            "f1-score": 0.9145396434015703,
+            "support": 35902.0
+          }
+        }
+      }
+    }
+  ]
+}
