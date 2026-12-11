@@ -47,7 +47,7 @@ export default function Register() {
     "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 group-focus-within:text-emerald-400 transition-colors";
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center bg-black px-4 py-12 overflow-hidden">
+    <div className="auth-page min-h-screen relative flex items-center justify-center bg-[#17120F] px-4 py-12 overflow-hidden">
       {/* ambient glow */}
       <div
         className="pointer-events-none absolute inset-0"
