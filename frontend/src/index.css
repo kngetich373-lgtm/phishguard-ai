@@ -8,17 +8,17 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --pg-forest: #21483B;
-  --pg-forest-deep: #17372E;
-  --pg-sage: #9BAF9A;
-  --pg-orange: #C7653D;
-  --pg-orange-soft: #F8E9E1;
-  --pg-ochre: #C49A45;
+  --pg-forest: #C96B3C;
+  --pg-forest-deep: #A94F2D;
+  --pg-sage: #E7A27D;
+  --pg-orange: #D97757;
+  --pg-orange-soft: #FCE8DD;
+  --pg-ochre: #E6A15D;
   --pg-plum: #76566E;
-  --pg-cream: #F7F4ED;
-  --pg-paper: #FFFEFB;
-  --pg-ink: #252D29;
-  --pg-line: #E8E2D8;
+  --pg-cream: #FFF7F1;
+  --pg-paper: #FFFCF9;
+  --pg-ink: #30231D;
+  --pg-line: #F0DED2;
   --pg-safe: #287A58;
   --pg-suspicious: #B87925;
   --pg-malicious: #B64A3F;
@@ -39,10 +39,67 @@ img, svg, video, canvas { max-width: 100%; }
 }
 
 .surface-grain {
-  background-image: radial-gradient(rgba(33,72,59,.055) .7px, transparent .7px);
+  background-image: radial-gradient(rgba(201,107,60,.07) .7px, transparent .7px);
   background-size: 7px 7px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+
+/* Warm Claude-inspired orange visual system */
+.auth-page {
+  isolation: isolate;
+  animation: auth-page-enter 520ms cubic-bezier(.2,.75,.25,1) both;
+}
+.auth-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 65% 52% at 50% 0%, rgba(217,119,87,.22), transparent 68%),
+    radial-gradient(ellipse 42% 38% at 100% 100%, rgba(244,162,97,.10), transparent 72%);
+  animation: auth-glow 900ms ease-out both;
+}
+.auth-page a, .auth-page button {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(.2,.75,.25,1);
+}
+.auth-page a:hover { transform: translateY(-1px); }
+.auth-page button:not(:disabled):hover { transform: translateY(-1px); }
+.auth-page button:not(:disabled):active { transform: translateY(0) scale(.985); }
+.auth-page input {
+  transition: border-color 220ms ease, box-shadow 220ms ease, background-color 220ms ease;
+}
+.auth-page input:focus {
+  background-color: rgba(255,255,255,.075);
+}
+@keyframes auth-page-enter {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.99); filter: blur(3px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+@keyframes auth-glow {
+  from { opacity: .35; }
+  to { opacity: 1; }
+}
+/* Existing emerald auth utilities now use the project's orange brand. */
+.text-emerald-300 { color: #FDBA9A !important; }
+.text-emerald-400 { color: #F49A70 !important; }
+.text-emerald-500 { color: #E8794F !important; }
+.bg-emerald-400 { background-color: #F49A70 !important; }
+.bg-emerald-500 { background-color: #D97757 !important; }
+.border-emerald-400 { border-color: #F49A70 !important; }
+.border-emerald-500 { border-color: #D97757 !important; }
+.ring-emerald-500\/30 { --tw-ring-color: rgb(217 119 87 / .30) !important; }
+.focus-within\:text-emerald-400:focus-within { color: #F49A70 !important; }
+.focus\:border-emerald-400\/60:focus { border-color: rgb(244 154 112 / .60) !important; }
+.focus\:ring-emerald-400\/10:focus { --tw-ring-color: rgb(244 154 112 / .10) !important; }
+.hover\:bg-emerald-400:hover { background-color: #F49A70 !important; }
+.hover\:text-emerald-300:hover { color: #FDBA9A !important; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-page, .auth-page::before { animation: none !important; }
 }
