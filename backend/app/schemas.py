@@ -1,12 +1,12 @@
 """Pydantic request/response schemas."""
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field, field_validator, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 # ---------- Auth ----------
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
     full_name: str = Field(default="", max_length=120)
     team_name: str | None = Field(default=None, max_length=100)
 
@@ -21,13 +21,6 @@ class UserCreate(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
-    @field_validator("password")
-    @classmethod
-    def password_fits_bcrypt(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("Password must be at most 72 UTF-8 bytes")
-        return value
-
     mfa_code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
     @field_validator("password")
@@ -75,13 +68,6 @@ class OneTimeTokenRequest(BaseModel):
             raise ValueError("Password must not exceed 72 UTF-8 bytes")
         return value
 
-
-    @field_validator("new_password")
-    @classmethod
-    def reset_password_fits_bcrypt(cls, value: str | None) -> str | None:
-        if value is not None and len(value.encode("utf-8")) > 72:
-            raise ValueError("Password must be at most 72 UTF-8 bytes")
-        return value
 
 class MessageResponse(BaseModel):
     message: str
