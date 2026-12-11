@@ -150,6 +150,8 @@ async def revoke_api_key(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.team_id and not has_team_admin_role(current_user):
+        raise HTTPException(status_code=403, detail="Only team administrators can manage API keys")
     result = await db.execute(
         select(ApiKey).where(ApiKey.id == key_id, ApiKey.owner_id == current_user.id)
     )
