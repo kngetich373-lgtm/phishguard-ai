@@ -91,8 +91,6 @@ export default function Register() {
           </div>
 
           <SocialAuthButtons />
-          <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-white/30"><span className="h-px flex-1 bg-white/10" />or register with email<span className="h-px flex-1 bg-white/10" /></div>
-
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* full name */}
             <div className="group relative">
