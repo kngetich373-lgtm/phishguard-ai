@@ -17,6 +17,7 @@ import re
 
 from app.services.sms_detection import URGENCY_PHRASES, CREDENTIAL_REQUESTS, PRIZE_BAIT
 from app.services.url_detection import score_url, BRAND_DOMAINS
+from app.ml.text_model import predict_text
 
 URL_PATTERN = re.compile(r"https?://\S+", re.I)
 
@@ -84,6 +85,18 @@ def score_email(subject: str, body: str, sender: str | None = None) -> tuple[flo
         if worst_url_score >= 30:
             score += 20
             reasons.append("Contains a link that itself shows phishing indicators")
+
+    # The trained email text classifier complements sender and URL checks.
+    try:
+        ml_result = predict_text("email", f"Subject: {subject} Body: {body}")
+    except Exception:
+        ml_result = None
+    if ml_result and ml_result["risk_score"] > 0:
+        score = max(score, ml_result["risk_score"])
+        reasons.append(
+            f"Email text ML model estimates {ml_result['probability'] * 100:.1f}% phishing probability "
+            f"(operating threshold {ml_result['threshold'] * 100:.1f}%)"
+        )
 
     score = max(0.0, min(100.0, score))
     if not reasons:

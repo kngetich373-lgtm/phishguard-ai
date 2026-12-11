@@ -7,12 +7,19 @@ from app.database import get_db
 from app.models import Scan, Alert, ScanType, Verdict
 from app.schemas import SMSScanRequest, ScanResult
 from app.services.sms_detection import score_sms
+from app.ml.text_model import model_status
 from app.services.scoring import classify
 from app.services.websocket_manager import manager
 from app.auth import get_scan_user, require_scan_permission
 from app.models import User
 
 router = APIRouter(prefix="/api/scan/sms", tags=["sms-analyzer"])
+
+
+@router.get("/model-status")
+async def sms_model_status():
+    """Expose whether the trained SMS model is installed in this deployment."""
+    return model_status("sms")
 
 
 @router.post("", response_model=ScanResult)
