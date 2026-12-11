@@ -17,6 +17,7 @@ const NAV = [
     { to: "/team", label: "Team", icon: Users },
     { to: "/api-access", label: "API Access", icon: KeyRound },
     { to: "/reports", label: "Reporting Suite", icon: FileBarChart },
+    { to: "/privacy", label: "Privacy & Data", icon: ShieldCheck },
   ]},
 ];
 

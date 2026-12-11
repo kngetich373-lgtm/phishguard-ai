@@ -16,6 +16,7 @@ from app.schemas import URLScanRequest, ScanResult
 from app.services.url_detection import generate_report_with_reputation, is_trusted_official_domain
 from app.services.websocket_manager import manager
 from app.ml.ml_model import predict_url, ml_to_risk_factor
+from app.services.web_risk import check_url_reputation
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +105,23 @@ async def scan_url(
         # a scan the heuristic engine could've handled on its own.
         logger.warning("ML scoring failed; falling back to heuristics only", extra={"error_type": type(exc).__name__})
 
-    report = generate_report_with_reputation(normalized_url, risk_factor, check_live_signals=True)
+    # Third-party lookup is strictly opt-in: enabling it sends the full URL,
+    # including its path/query, to Google Web Risk. Provider failures are
+    # recorded as unavailable and never treated as a clean result.
+    safe_browsing_result = check_url_reputation(normalized_url)
+    safe_browsing_factor = safe_browsing_result.to_risk_factor()
+    active_factors = [factor for factor in (risk_factor, safe_browsing_factor) if factor]
+    combined_factor = None
+    if len(active_factors) == 1:
+        combined_factor = active_factors[0]
+    elif active_factors:
+        combined_factor = {
+            "points": min(100, sum(int(factor["points"]) for factor in active_factors)),
+            "reason": "Combined detection evidence: " + "; ".join(
+                str(factor["reason"]) for factor in active_factors
+            ),
+        }
+    report = generate_report_with_reputation(normalized_url, combined_factor, check_live_signals=True)
 
     score = report["risk_percentage"]
     verdict = report["verdict"]
@@ -143,6 +160,8 @@ async def scan_url(
         })
 
     unavailable = []
+    if safe_browsing_result.status == "unavailable":
+        unavailable.append("google_web_risk")
     if ml_result is None and not trusted_official_domain:
         unavailable.append("ml_model")
     if ml_result is not None:
@@ -197,7 +216,7 @@ async def scan_url(
         ml_model=ml_result["model_name"] if ml_result else None,
         ml_model_version=ml_result["model_version"] if ml_result else None,
         operating_mode="offline" if False else "online",
-        network_status="degraded" if unavailable and ml_result is not None else ("online" if trusted_official_domain or ml_result else "ml_unavailable"),
+        network_status="degraded" if unavailable else ("online" if trusted_official_domain or ml_result or safe_browsing_result.status in {"clean", "match"} else "ml_unavailable"),
         degraded=bool(unavailable),
         scan_duration_ms=duration_ms,
         unavailable_signals=unavailable,
