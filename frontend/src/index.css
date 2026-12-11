@@ -72,12 +72,12 @@ img, svg, video, canvas { max-width: 100%; }
 .bg-emerald-500 { background-color: #D97757 !important; }
 .border-emerald-400 { border-color: #F49A70 !important; }
 .border-emerald-500 { border-color: #D97757 !important; }
-.ring-emerald-500\\/30 { --tw-ring-color: rgb(217 119 87 / .30) !important; }
-.focus-within\\:text-emerald-400:focus-within { color: #F49A70 !important; }
-.focus\\:border-emerald-400\\/60:focus { border-color: rgb(244 154 112 / .60) !important; }
-.focus\\:ring-emerald-400\\/10:focus { --tw-ring-color: rgb(244 154 112 / .10) !important; }
-.hover\\:bg-emerald-400:hover { background-color: #F49A70 !important; }
-.hover\\:text-emerald-300:hover { color: #FDBA9A !important; }
+.ring-emerald-500\/30 { --tw-ring-color: rgb(217 119 87 / .30) !important; }
+.focus-within\:text-emerald-400:focus-within { color: #F49A70 !important; }
+.focus\:border-emerald-400\/60:focus { border-color: rgb(244 154 112 / .60) !important; }
+.focus\:ring-emerald-400\/10:focus { --tw-ring-color: rgb(244 154 112 / .10) !important; }
+.hover\:bg-emerald-400:hover { background-color: #F49A70 !important; }
+.hover\:text-emerald-300:hover { color: #FDBA9A !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
