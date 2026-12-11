@@ -197,7 +197,7 @@ async def create_one_time_token(
     now = _utcnow_naive()
     if purpose == "password_reset":
         expires_at = now + timedelta(minutes=settings.password_reset_expire_minutes)
-    elif purpose == "email_verification":
+    elif purpose in {"email_verification", "team_invitation"}:
         expires_at = now + timedelta(hours=settings.email_verification_expire_hours)
     else:
         raise ValueError(f"Unsupported one-time token purpose: {purpose}")
