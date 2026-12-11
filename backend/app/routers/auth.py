@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, status
 from pydantic import ValidationError
-from sqlalchemy import select, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user, get_optional_user, hash_password, verify_password
@@ -40,6 +40,35 @@ from app.services.mfa import (
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 settings = get_settings()
+
+
+async def _record_failed_login(db: AsyncSession, user_id: str, now: datetime) -> None:
+    """Increment failed attempts atomically so concurrent requests cannot lose counts."""
+    expired_lock = User.locked_until.is_not(None) & (User.locked_until <= now)
+    current_count = case(
+        (expired_lock, 0),
+        else_=User.failed_login_attempts,
+    )
+    next_count = current_count + 1
+    lock_deadline = now + timedelta(minutes=settings.auth_lockout_minutes)
+    result = await db.execute(
+        update(User)
+        .where(
+            User.id == user_id,
+            or_(User.locked_until.is_(None), User.locked_until <= now),
+        )
+        .values(
+            failed_login_attempts=next_count,
+            locked_until=case(
+                (next_count >= settings.auth_max_failed_attempts, lock_deadline),
+                (expired_lock, None),
+                else_=User.locked_until,
+            ),
+        )
+    )
+    await db.commit()
+    if result.rowcount != 1:
+        raise HTTPException(status_code=423, detail="Account temporarily locked")
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
@@ -105,25 +134,15 @@ async def login(
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     if user.locked_until and user.locked_until > now:
         raise HTTPException(status_code=423, detail="Account temporarily locked")
-    if user.locked_until and user.locked_until <= now:
-        user.locked_until = None
-        user.failed_login_attempts = 0
-
     if not verify_password(payload.password, user.hashed_password):
-        user.failed_login_attempts += 1
-        if user.failed_login_attempts >= settings.auth_max_failed_attempts:
-            user.locked_until = now + timedelta(minutes=settings.auth_lockout_minutes)
-        await db.commit()
+        await _record_failed_login(db, user.id, now)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     if user.mfa_enabled:
         if not user.mfa_secret_encrypted or not verify_totp(
             decrypt_secret(user.mfa_secret_encrypted), payload.mfa_code
         ):
-            user.failed_login_attempts += 1
-            if user.failed_login_attempts >= settings.auth_max_failed_attempts:
-                user.locked_until = now + timedelta(minutes=settings.auth_lockout_minutes)
-            await db.commit()
+            await _record_failed_login(db, user.id, now)
             raise HTTPException(status_code=401, detail="Incorrect email or MFA code")
 
     if settings.email_verification_required and not user.is_email_verified:
