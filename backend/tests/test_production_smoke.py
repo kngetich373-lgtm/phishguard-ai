@@ -61,7 +61,7 @@ class ProductionSmokeTests(unittest.TestCase):
         request_json.side_effect = [
             (200, {"status": "ok"}),
             (200, {"status": "ready"}),
-            (200, {"paths": {"/api/scan/url": {}, "/api/scan/sms": {}}},
+            (200, {"paths": {"/api/scan/url": {}, "/api/scan/sms": {}}}),
         ]
         with self.assertRaisesRegex(RuntimeError, "email"):
             production_smoke.run_checks("https://api.example.com", 5)
