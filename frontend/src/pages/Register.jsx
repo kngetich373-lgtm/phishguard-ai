@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, User, Mail, Lock, Users, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import { registerUser } from "../api/client";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 import { useAuth } from "../context/AuthContext";
 
 export default function Register() {
@@ -89,6 +90,7 @@ export default function Register() {
             </p>
           </div>
 
+          <SocialAuthButtons />
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* full name */}
             <div className="group relative">

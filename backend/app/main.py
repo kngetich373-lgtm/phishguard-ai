@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, Request, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
@@ -23,7 +24,7 @@ from app.config import get_settings
 from app.database import init_db, AsyncSessionLocal
 from sqlalchemy import text
 from redis.asyncio import Redis
-from app.routers import auth, url_scanner, sms_analyzer, email_scanner, alerts, reports, team, privacy
+from app.routers import auth, social_auth, url_scanner, sms_analyzer, email_scanner, alerts, reports, team, privacy
 from app.services.websocket_manager import manager
 from app.services.metrics import metrics_authorized, record_http_request
 
@@ -149,6 +150,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
+app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", https_only=settings.environment in {"production", "prod"}, max_age=600)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestTracingMiddleware)
 app.add_middleware(SimpleRateLimitMiddleware)
@@ -163,6 +165,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(social_auth.router)
 app.include_router(url_scanner.router)
 app.include_router(sms_analyzer.router)
 app.include_router(email_scanner.router)

@@ -54,6 +54,14 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/email/oauth/callback"
 
+    # Separate credentials for Google/GitHub account sign-in (not Gmail mailbox access).
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = Field(default="", repr=False)
+    google_oauth_redirect_uri: str = "http://localhost:8000/api/auth/oauth/google/callback"
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = Field(default="", repr=False)
+    github_oauth_redirect_uri: str = "http://localhost:8000/api/auth/oauth/github/callback"
+
     anthropic_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = Field(default=587, ge=1, le=65535)
@@ -126,6 +134,10 @@ class Settings(BaseSettings):
             raise ValueError("JWT_ALGORITHM must be HS256, HS384, or HS512")
         if bool(self.google_client_id) != bool(self.google_client_secret):
             raise ValueError("Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or leave both empty")
+        if bool(self.google_oauth_client_id) != bool(self.google_oauth_client_secret):
+            raise ValueError("Set both GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET, or leave both empty")
+        if bool(self.github_oauth_client_id) != bool(self.github_oauth_client_secret):
+            raise ValueError("Set both GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET, or leave both empty")
         if self.metrics_enabled and len(self.metrics_token) < 32:
             raise ValueError("METRICS_TOKEN must be at least 32 characters when METRICS_ENABLED is true")
         if bool(self.smtp_username) != bool(self.smtp_password):

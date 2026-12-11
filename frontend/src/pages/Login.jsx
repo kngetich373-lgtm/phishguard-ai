@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import { loginUser } from "../api/client";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -75,6 +76,7 @@ export default function Login() {
             </p>
           </div>
 
+          <SocialAuthButtons />
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* email */}
             <div className="group relative">
