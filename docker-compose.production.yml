@@ -2,6 +2,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    networks:
+      - private
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
@@ -17,6 +19,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    networks:
+      - private
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD}"]
     volumes:
       - redis_data:/data
@@ -46,6 +50,9 @@ services:
       HOST: 0.0.0.0
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to a postgresql+asyncpg URL}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      FORWARDED_ALLOW_IPS: ${FRONTEND_CONTAINER_IP:-172.30.0.10}
+    networks:
+      - private
     command: ["sh", "-c", "alembic upgrade head && python -m app.run"]
     depends_on:
       postgres:
@@ -81,6 +88,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    networks:
+      private:
+        ipv4_address: ${FRONTEND_CONTAINER_IP:-172.30.0.10}
+
+networks:
+  private:
+    ipam:
+      config:
+        - subnet: ${APP_NETWORK_SUBNET:-172.30.0.0/24}
 
 volumes:
   postgres_data:
