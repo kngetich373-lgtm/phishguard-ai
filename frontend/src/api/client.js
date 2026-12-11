@@ -99,6 +99,7 @@ export const inviteMember = (payload) => client.post("/team/invite", payload);
 export const acceptTeamInvite = (payload) => client.post("/team/invite/accept", payload);
 export const removeTeamMember = (memberId) => client.delete(`/team/members/${memberId}`);
 export const updateTeamMemberRole = (memberId, role) => client.patch(`/team/members/${memberId}/role`, { role });
+export const transferTeamOwnership = (newOwnerId) => client.post("/team/transfer-ownership", { new_owner_id: newOwnerId });
 
 export const confirmEmailVerification = (token) => client.post("/auth/email-verification/confirm", { token });
 export const requestPasswordReset = (email) => client.post("/auth/password-reset/request", { email });
