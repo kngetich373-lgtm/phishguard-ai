@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import { loginUser } from "../api/client";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -74,6 +75,9 @@ export default function Login() {
               Sign in to your threat dashboard.
             </p>
           </div>
+
+          <SocialAuthButtons />
+          <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-white/30"><span className="h-px flex-1 bg-white/10" />or continue with email<span className="h-px flex-1 bg-white/10" /></div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* email */}
