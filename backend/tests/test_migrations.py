@@ -49,7 +49,7 @@ class MigrationTests(unittest.TestCase):
                     "SELECT version_num FROM alembic_version"
                 ).fetchone()[0]
             self.assertTrue({"users", "teams", "api_keys", "scans", "alerts"} <= tables)
-            self.assertEqual(revision, "c9d1e2f3a4b5")
+            self.assertEqual(revision, "d7e8f9a0b1c2")
 
     def test_legacy_sqlite_records_are_preserved_and_api_keys_hashed(self):
         with tempfile.TemporaryDirectory() as temp_dir:

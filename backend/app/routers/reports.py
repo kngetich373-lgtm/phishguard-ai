@@ -61,6 +61,7 @@ async def summary(
         safe_count=counts.get("safe", 0),
         suspicious_count=counts.get("suspicious", 0),
         malicious_count=counts.get("malicious", 0),
+        very_malicious_count=counts.get("very_malicious", 0),
         scans_by_type=by_type,
         recent_scans=recent_scans,
     )

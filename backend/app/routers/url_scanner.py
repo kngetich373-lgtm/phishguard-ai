@@ -159,7 +159,7 @@ async def scan_url(
         else:
             confidence_text = ml_result["confidence"]
 
-    risk_category = "inconclusive" if not report["factors"] and ml_result is None else verdict
+    risk_category = verdict
     duration_ms = round((time.monotonic() - started) * 1000)
 
     return ScanResult(
