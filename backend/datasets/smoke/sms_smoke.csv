@@ -1,0 +1,21 @@
+message,sender,label
+"Your appointment is confirmed for tomorrow at 10:30. Reply if you need to reschedule.",+254700111222,legitimate
+"Your monthly statement is now available in your banking app. Thank you.",+254700111223,legitimate
+"Your parcel was delivered to the reception desk this afternoon.",+254700111224,legitimate
+"Reminder: your class registration closes on Friday. Visit the student portal when convenient.",+254700111225,legitimate
+"Your payment of KSh 850 was received. Thank you for shopping with us.",+254700111226,legitimate
+"Your electricity token purchase was successful. Keep this message for your records.",+254700111227,legitimate
+"Your flight booking is confirmed. Check your itinerary in the airline app.",+254700111228,legitimate
+"Your prescription is ready for collection at the pharmacy.",+254700111229,legitimate
+"Your meeting starts in 15 minutes. The conference room is on the second floor.",+254700111230,legitimate
+"Your mobile data bundle has been activated successfully.",+254700111231,legitimate
+"URGENT! Your account is suspended. Verify now and send your OTP and password immediately.",+254700111232,phishing
+"You have won a cash reward! Claim your prize now by sharing your verification code.",+254700111233,phishing
+"Final notice: account locked. Confirm your identity and PIN number within 24 hours.",+254700111234,phishing
+"Delivery failed. Pay customs fee now and enter your card number at http://paypa1.example.com/verify",+254700111235,phishing
+"Congratulations you have won a free gift. Claim your prize immediately.",+254700111236,phishing
+"Unusual activity detected. Verify now with your one-time password to unlock account.",+254700111237,phishing
+"URGENT ACTION REQUIRED! Your bank account suspended. Send login details and CVV.",+254700111238,phishing
+"Your parcel is held. Pay shipping fee now and confirm your identity using your password.",+254700111239,phishing
+"Lottery winner notification: claim your prize and provide your verification code immediately.",+254700111240,phishing
+"Account locked. Final notice: verify now and send your OTP before it expires.",+254700111241,phishing

@@ -27,6 +27,15 @@ class AccountDeletionTests(unittest.IsolatedAsyncioTestCase):
     async def count(self, db, model):
         return (await db.execute(select(func.count()).select_from(model))).scalar_one()
 
+
+    async def test_account_deletion_requires_a_six_digit_totp_when_provided(self):
+        payload = AccountDeletionRequest(password="correct horse battery", mfa_code="123456")
+        self.assertEqual(payload.mfa_code, "123456")
+        with self.assertRaises(ValidationError):
+            AccountDeletionRequest(password="correct horse battery", mfa_code="not-a-code")
+        with self.assertRaises(ValidationError):
+            AccountDeletionRequest(password="x" * 73)
+
     async def test_account_deletion_removes_personal_records(self):
         async with self.sessions() as db:
             user = User(email="delete@example.test", hashed_password="hash")

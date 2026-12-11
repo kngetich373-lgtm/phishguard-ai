@@ -25,6 +25,13 @@ class TeamInviteRequest(BaseModel):
     full_name: str = Field(default="", max_length=120)
 
 
+
+
+
+class TeamOwnershipTransferRequest(BaseModel):
+    new_owner_id: str = Field(min_length=1, max_length=64)
+
+
 class TeamRoleUpdate(BaseModel):
     role: Literal["admin", "analyst", "viewer"]
 
@@ -138,11 +145,13 @@ class MfaCodeRequest(BaseModel):
 # ---------- Scanning ----------
 class URLScanRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
+    share_with_google_web_risk: bool = False
 
 
 class SMSScanRequest(BaseModel):
     message: str = Field(min_length=1, max_length=10_000)
     sender: str | None = Field(default=None, max_length=256)
+    share_with_google_web_risk: bool = False
 
     @field_validator("message")
     @classmethod
@@ -164,6 +173,7 @@ class EmailScanRequest(BaseModel):
     subject: str = Field(default="", max_length=998)
     body: str = Field(min_length=1, max_length=20_000)
     sender: str | None = Field(default=None, max_length=320)
+    share_with_google_web_risk: bool = False
 
     @field_validator("body")
     @classmethod

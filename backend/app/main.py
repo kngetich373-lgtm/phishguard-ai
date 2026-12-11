@@ -7,10 +7,15 @@ Docs available at:  http://localhost:8000/docs
 import time
 import json
 import logging
+import re
+import uuid
+from contextvars import ContextVar
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
@@ -21,9 +26,20 @@ from sqlalchemy import text
 from redis.asyncio import Redis
 from app.routers import auth, url_scanner, sms_analyzer, email_scanner, alerts, reports, team, privacy
 from app.services.websocket_manager import manager
+from app.services.metrics import metrics_authorized, record_http_request
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
+request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def normalize_request_id(value: str | None) -> str:
+    if value and _REQUEST_ID_PATTERN.fullmatch(value):
+        return value
+    return str(uuid.uuid4())
+
+
 redis_client = Redis.from_url(settings.redis_url, decode_responses=True) if settings.redis_url else None
 
 
@@ -34,6 +50,7 @@ class JsonLogFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
+            "request_id": request_id_context.get(),
         }
         if record.exc_info:
             entry["exception_type"] = record.exc_info[0].__name__
@@ -47,6 +64,34 @@ if settings.environment in {"production", "prod"}:
         root_logger.addHandler(logging.StreamHandler())
     for handler in root_logger.handlers:
         handler.setFormatter(JsonLogFormatter())
+
+
+class RequestTracingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        request_id = normalize_request_id(request.headers.get("x-request-id"))
+        request.state.request_id = request_id
+        token = request_id_context.set(request_id)
+        started = time.monotonic()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            logger.info(
+                "http_request_completed method=%s path=%s status=%s duration_ms=%s",
+                request.method,
+                request.url.path,
+                response.status_code,
+                round((time.monotonic() - started) * 1000),
+            )
+            return response
+        finally:
+            duration = time.monotonic() - started
+            if settings.metrics_enabled and request.url.path != "/metrics":
+                route_obj = request.scope.get("route")
+                route_template = getattr(route_obj, "path", "unmatched")
+                record_http_request(request.method, route_template, status_code, duration)
+            request_id_context.reset(token)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -113,6 +158,7 @@ app = FastAPI(
 )
 
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestTracingMiddleware)
 app.add_middleware(SimpleRateLimitMiddleware)
 
 app.add_middleware(
@@ -121,6 +167,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 app.include_router(auth.router)
@@ -161,6 +208,30 @@ async def root():
 @app.get("/api/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/api/health/live")
+async def liveness():
+    return {"status": "alive"}
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics_endpoint(request: Request):
+    if not settings.metrics_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    authorization = request.headers.get("authorization", "")
+    token = (
+        authorization[7:]
+        if authorization.lower().startswith("bearer ")
+        else request.headers.get("x-metrics-token")
+    )
+    if not metrics_authorized(token, settings.metrics_token):
+        raise HTTPException(status_code=401, detail="Metrics authentication required")
+    return Response(
+        content=generate_latest(),
+        media_type=CONTENT_TYPE_LATEST,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/ready")
