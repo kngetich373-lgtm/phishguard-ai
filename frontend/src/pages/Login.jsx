@@ -36,7 +36,7 @@ export default function Login() {
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse 60% 50% at 50% 0%, rgba(16,185,129,0.16), transparent 60%)",
+            "radial-gradient(ellipse 60% 50% at 50% 0%, rgba(217,119,87,0.16), transparent 60%)",
         }}
       />
       {/* faint dot grid */}
@@ -44,7 +44,7 @@ export default function Login() {
         className="pointer-events-none absolute inset-0 opacity-[0.15]"
         style={{
           backgroundImage:
-            "radial-gradient(rgba(16,185,129,0.5) 1px, transparent 1px)",
+            "radial-gradient(rgba(217,119,87,0.5) 1px, transparent 1px)",
           backgroundSize: "28px 28px",
         }}
       />
@@ -59,7 +59,7 @@ export default function Login() {
           Secure connection established
         </div>
 
-        <div className="relative rounded-2xl border border-emerald-500/20 bg-white/[0.02] backdrop-blur-xl shadow-[0_0_60px_-15px_rgba(16,185,129,0.35)] p-8 sm:p-10">
+        <div className="relative rounded-2xl border border-emerald-500/20 bg-white/[0.02] backdrop-blur-xl shadow-[0_0_60px_-15px_rgba(217,119,87,0.35)] p-8 sm:p-10">
           {/* corner brackets */}
           <span className="absolute -top-px -left-px w-5 h-5 border-t-2 border-l-2 border-emerald-400/60 rounded-tl-xl" />
           <span className="absolute -top-px -right-px w-5 h-5 border-t-2 border-r-2 border-emerald-400/60 rounded-tr-xl" />
@@ -151,8 +151,8 @@ export default function Login() {
               type="submit"
               disabled={loading}
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500 text-black font-semibold text-[14px] py-3
-                         shadow-[0_0_30px_-8px_rgba(16,185,129,0.6)] transition-all
-                         hover:bg-emerald-400 hover:shadow-[0_0_36px_-6px_rgba(16,185,129,0.75)]
+                         shadow-[0_0_30px_-8px_rgba(217,119,87,0.6)] transition-all
+                         hover:bg-emerald-400 hover:shadow-[0_0_36px_-6px_rgba(217,119,87,0.75)]
                          disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-500"
             >
               {loading ? (
