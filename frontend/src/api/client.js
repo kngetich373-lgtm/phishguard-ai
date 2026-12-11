@@ -9,15 +9,13 @@ function expireSession() {
   localStorage.removeItem("pg_token");
   localStorage.removeItem("pg_refresh_token");
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("pg:session-expired"));
+    window.dispatchEvent(new Event("phishguard:session-expired"));
   }
 }
 
 client.interceptors.request.use((config) => {
   const token = localStorage.getItem("pg_token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
@@ -27,42 +25,27 @@ client.interceptors.response.use(
     const original = error.config;
     const path = original?.url || "";
     if (
-      error.response?.status !== 401 ||
-      !original ||
-      path.includes("/auth/login") ||
-      path.includes("/auth/register") ||
-      path.includes("/auth/refresh") ||
-      path.includes("/auth/logout")
-    ) {
-      return Promise.reject(error);
-    }
-
-    // A retried request that is still unauthorized means the refreshed
-    // session is not valid; do not leave the UI in an authenticated state.
-    if (original._retry) {
-      expireSession();
-      return Promise.reject(error);
-    }
+      error.response?.status !== 401 || !original || original._retry ||
+      path.includes("/auth/login") || path.includes("/auth/register") ||
+      path.includes("/auth/refresh") || path.includes("/auth/logout")
+    ) return Promise.reject(error);
 
     const refreshToken = localStorage.getItem("pg_refresh_token");
     if (!refreshToken) {
       expireSession();
       return Promise.reject(error);
     }
-
     original._retry = true;
     try {
       if (!refreshRequest) {
         refreshRequest = axios
           .post(`${client.defaults.baseURL}/auth/refresh`, { refresh_token: refreshToken })
           .then((response) => response.data)
-          .finally(() => {
-            refreshRequest = null;
-          });
+          .finally(() => { refreshRequest = null; });
       }
       const tokens = await refreshRequest;
       if (!tokens?.access_token || !tokens?.refresh_token) {
-        throw new Error("The refresh endpoint returned an incomplete token response");
+        throw new Error("The refresh endpoint returned an invalid session.");
       }
       localStorage.setItem("pg_token", tokens.access_token);
       localStorage.setItem("pg_refresh_token", tokens.refresh_token);
@@ -80,7 +63,6 @@ export default client;
 
 // ---- Auth ----
 export const registerUser = (payload) => client.post("/auth/register", payload);
-
 export const loginUser = (email, password) => {
   const form = new URLSearchParams();
   form.append("username", email);
@@ -89,13 +71,10 @@ export const loginUser = (email, password) => {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
   });
 };
-
 export const fetchMe = () => client.get("/auth/me");
 export const logoutUser = (refreshToken) => {
   if (!refreshToken) return Promise.resolve();
-  return axios.post(`${client.defaults.baseURL}/auth/logout`, {
-    refresh_token: refreshToken,
-  });
+  return axios.post(`${client.defaults.baseURL}/auth/logout`, { refresh_token: refreshToken });
 };
 
 // ---- Scanning ----
