@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShieldCheck, User, Mail, Lock, Users, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import { registerUser } from "../api/client";
+import SocialAuthButtons from "../components/SocialAuthButtons";
 import { useAuth } from "../context/AuthContext";
 
 export default function Register() {
@@ -88,6 +89,9 @@ export default function Register() {
               Start scanning URLs, texts, and email in minutes.
             </p>
           </div>
+
+          <SocialAuthButtons />
+          <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-white/30"><span className="h-px flex-1 bg-white/10" />or register with email<span className="h-px flex-1 bg-white/10" /></div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* full name */}
