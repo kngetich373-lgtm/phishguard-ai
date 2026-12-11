@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LayoutDashboard, ShieldCheck, ShieldAlert, ShieldX, Activity, RefreshCw, AlertTriangle } from "lucide-react";
+import { LayoutDashboard, ShieldCheck, ShieldAlert, ShieldX, Activity } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { fetchSummary } from "../api/client";
 
@@ -93,22 +93,19 @@ export default function Dashboard() {
       const response = await fetchSummary();
       setSummary(response.data);
     } catch {
-      setError("We couldn't load the dashboard data. Check your connection and try again.");
+      setError("Dashboard data could not be loaded. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadSummary();
-  }, []);
+  useEffect(() => { loadSummary(); }, []);
 
   if (loading && !summary) {
     return (
       <div className="min-h-screen bg-[#F7F4ED] flex items-center justify-center">
         <div className="flex items-center gap-3 text-[#6F7971] text-[14px]">
-          <Activity className="w-4 h-4 animate-pulse text-[#C7653D]" />
-          Loading dashboard…
+          <Activity className="w-4 h-4 animate-pulse text-[#C7653D]" />Loading dashboard…
         </div>
       </div>
     );
@@ -117,19 +114,15 @@ export default function Dashboard() {
   if (error && !summary) {
     return (
       <div className="min-h-screen bg-[#F7F4ED] flex items-center justify-center px-6">
-        <div className="max-w-md text-center">
-          <AlertTriangle className="mx-auto h-7 w-7 text-[#B64A3F]" />
-          <h1 className="mt-3 text-lg font-semibold text-[#252D29]">Dashboard unavailable</h1>
-          <p className="mt-2 text-sm text-[#6F7971]">{error}</p>
-          <button onClick={loadSummary} disabled={loading} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#287A58] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Try again
+        <div className="max-w-md rounded-xl border border-[#E8E2D8] bg-[#FFFEFB] p-7 text-center">
+          <p role="alert" className="text-sm text-[#71394B]">{error}</p>
+          <button type="button" onClick={loadSummary} disabled={loading} className="mt-4 rounded-lg bg-[#287A58] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            {loading ? "Retrying…" : "Retry"}
           </button>
         </div>
       </div>
     );
   }
-
-  if (!summary) return null;
 
   const pieData = [
     { name: "Safe", value: summary.safe_count ?? 0, key: "safe" },
@@ -143,11 +136,17 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#F7F4ED] relative">
-      {error && <div role="alert" className="mx-auto max-w-6xl px-4 pt-4 text-sm text-[#B64A3F]">{error} <button onClick={loadSummary} className="underline">Retry</button></div>}
-      <div className="pointer-events-none fixed inset-0 opacity-[0.05]" style={{ backgroundImage: "linear-gradient(#C7653D 1px, transparent 1px), linear-gradient(90deg, #C7653D 1px, transparent 1px)", backgroundSize: "44px 44px" }} />
+      <div
+        className="pointer-events-none fixed inset-0 opacity-[0.05]"
+        style={{
+          backgroundImage: "linear-gradient(#C7653D 1px, transparent 1px), linear-gradient(90deg, #C7653D 1px, transparent 1px)",
+          backgroundSize: "44px 44px",
+        }}
+      />
       <div className="pointer-events-none fixed -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-orange/[0.08] blur-[120px] rounded-full" />
 
       <div className="relative mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
+        {error && <div role="alert" className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-[#B64A3F]/30 bg-white p-3 text-sm text-[#71394B]"><span>{error} Showing the last successfully loaded data.</span><button type="button" onClick={loadSummary} className="font-semibold underline">Retry</button></div>}
         <div className="flex items-center gap-3 mb-1">
           <div className="relative w-9 h-9 flex items-center justify-center">
             <span className="absolute inset-0 rounded-full border border-orange/30" style={{ animation: "radarPulse 2.4s ease-out infinite" }} />
@@ -200,10 +199,16 @@ export default function Dashboard() {
           <div>
             {recentScans.length === 0 && <p className="text-[13.5px] text-[#6F7971]">No scans yet.</p>}
             {recentScans.map((s, i) => (
-              <div key={s.id || `${s.scan_type || "scan"}-${s.created_at || i}`} className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E8E2D8] last:border-0 hover:bg-[#C7653D]/[0.03] transition-colors duration-200 rounded-lg px-2 -mx-2 animate-[fadeInUp_.5s_ease_both]" style={{ animationDelay: `${560 + i * 40}ms` }}>
+              <div
+                key={s.id || `${s.scan_type || "scan"}-${s.created_at || i}`}
+                className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E8E2D8] last:border-0 hover:bg-[#C7653D]/[0.03] transition-colors duration-200 rounded-lg px-2 -mx-2 animate-[fadeInUp_.5s_ease_both]"
+                style={{ animationDelay: `${560 + i * 40}ms` }}
+              >
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] font-mono text-[#252D29]/90 truncate">{s.input_value || "Scan record"}</p>
-                  <p className="text-[11.5px] text-[#6F7971]">{String(s.scan_type || "scan").toUpperCase()} · {s.created_at ? new Date(s.created_at).toLocaleString() : "Date unavailable"}</p>
+                  <p className="text-[11.5px] text-[#6F7971]">
+                    {String(s.scan_type || "scan").toUpperCase()} · {s.created_at ? new Date(s.created_at).toLocaleString() : "Date unavailable"}
+                  </p>
                 </div>
                 <VerdictBadge verdict={s.verdict} />
               </div>
@@ -217,8 +222,7 @@ export default function Dashboard() {
         @keyframes radarPulse { 0% { transform: scale(0.9); opacity: 0.8; } 100% { transform: scale(2.2); opacity: 0; } }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-      `}
-      </style>
+      `}</style>
     </div>
   );
 }
