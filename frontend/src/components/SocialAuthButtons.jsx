@@ -1,6 +1,6 @@
+import { useEffect, useState } from "react";
 import { Github } from "lucide-react";
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+import client from "../api/client";
 
 function GoogleMark() {
   return (
@@ -14,22 +14,35 @@ function GoogleMark() {
 }
 
 export default function SocialAuthButtons() {
-  const start = (provider) => {
-    window.location.assign(`${API_BASE}/auth/oauth/${provider}`);
-  };
+  const [providers, setProviders] = useState(null);
 
+  useEffect(() => {
+    client.get("/auth/oauth/providers")
+      .then((response) => setProviders(response.data))
+      .catch(() => setProviders({ google: false, github: false }));
+  }, []);
+
+  if (!providers || (!providers.google && !providers.github)) return null;
+
+  const start = (provider) => {
+    window.location.assign(`/api/auth/oauth/${provider}`);
+  };
   const buttonClass = "w-full flex items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] py-3 text-[13px] font-medium text-white/85 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-emerald-400/40";
 
   return (
     <div className="space-y-3">
-      <button type="button" onClick={() => start("google")} className={buttonClass}>
-        <GoogleMark />
-        Continue with Google
-      </button>
-      <button type="button" onClick={() => start("github")} className={buttonClass}>
-        <Github className="h-4 w-4" />
-        Continue with GitHub
-      </button>
+      {providers.google && (
+        <button type="button" onClick={() => start("google")} className={buttonClass}>
+          <GoogleMark />
+          Continue with Google
+        </button>
+      )}
+      {providers.github && (
+        <button type="button" onClick={() => start("github")} className={buttonClass}>
+          <Github className="h-4 w-4" />
+          Continue with GitHub
+        </button>
+      )}
     </div>
   );
 }
