@@ -44,5 +44,6 @@ export default function SocialAuthButtons() {
         </button>
       )}
     </div>
+    <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-white/30"><span className="h-px flex-1 bg-white/10" />or continue with email<span className="h-px flex-1 bg-white/10" /></div>
   );
 }
