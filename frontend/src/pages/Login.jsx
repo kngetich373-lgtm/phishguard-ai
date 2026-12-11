@@ -30,7 +30,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center bg-black px-4 overflow-hidden">
+    <div className="auth-page min-h-screen relative flex items-center justify-center bg-[#17120F] px-4 overflow-hidden">
       {/* ambient glow */}
       <div
         className="pointer-events-none absolute inset-0"
