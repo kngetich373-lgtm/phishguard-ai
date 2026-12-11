@@ -10,6 +10,7 @@ export default function RiskGauge({ score, verdict }) {
   const radius = 70;
   const circumference = Math.PI * radius; // half circle
   const clamped = Math.max(0, Math.min(100, score));
+  const displayedScore = clamped === 0 ? "0" : clamped < 1 ? clamped.toFixed(1) : String(Math.round(clamped));
   const offset = circumference - (clamped / 100) * circumference;
 
   return (
@@ -33,7 +34,7 @@ export default function RiskGauge({ score, verdict }) {
           style={{ transition: "stroke-dashoffset 0.8s ease, stroke 0.3s ease" }}
         />
         <text x="90" y="80" textAnchor="middle" className="font-display" fontSize="30" fontWeight="700" fill="#0B1220">
-          {Math.round(clamped)}
+          {displayedScore}
         </text>
         <text x="90" y="96" textAnchor="middle" fontSize="10" fill="#0B1220" fillOpacity="0.4" letterSpacing="0.5">
           RISK SCORE
