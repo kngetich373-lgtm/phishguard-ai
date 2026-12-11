@@ -49,7 +49,7 @@ class MigrationTests(unittest.TestCase):
                     "SELECT version_num FROM alembic_version"
                 ).fetchone()[0]
             self.assertTrue({"users", "teams", "api_keys", "scans", "alerts"} <= tables)
-            self.assertEqual(revision, "b72e9a4c1f30")
+            self.assertEqual(revision, "c9d1e2f3a4b5")
 
     def test_legacy_sqlite_records_are_preserved_and_api_keys_hashed(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -85,9 +85,12 @@ class MigrationTests(unittest.TestCase):
                             scan_id VARCHAR, created_at DATETIME NOT NULL,
                             read BOOLEAN NOT NULL, owner_id VARCHAR
                         );
+                        INSERT INTO teams VALUES (
+                            'team-1', 'Legacy Team', '2026-01-01 00:00:00'
+                        );
                         INSERT INTO users VALUES (
                             'user-1', 'legacy@example.com', 'password-hash',
-                            'Legacy User', 0, '2026-01-01 00:00:00', NULL
+                            'Legacy User', 1, '2026-01-01 00:00:00', 'team-1'
                         );
                         INSERT INTO api_keys VALUES (
                             'key-1', 'pg_live_legacy_existing_key',
@@ -106,7 +109,7 @@ class MigrationTests(unittest.TestCase):
 
             with closing(sqlite3.connect(path)) as connection:
                 user = connection.execute(
-                    "SELECT email, is_email_verified, failed_login_attempts, token_version, mfa_enabled "
+                    "SELECT email, is_email_verified, failed_login_attempts, token_version, mfa_enabled, team_role "
                     "FROM users WHERE id='user-1'"
                 ).fetchone()
                 scan = connection.execute(
@@ -117,7 +120,7 @@ class MigrationTests(unittest.TestCase):
                 ).fetchone()
 
             self.assertEqual(user[0], "legacy@example.com")
-            self.assertEqual(user[1:], (0, 0, 0, 0))
+            self.assertEqual(user[1:], (0, 0, 0, 0, "owner"))
             self.assertEqual(scan[0], "legacy scan")
             self.assertEqual(key, key_hash)
             self.assertNotEqual(key, "pg_live_legacy_existing_key")

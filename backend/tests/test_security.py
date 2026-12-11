@@ -584,6 +584,81 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(reused.status_code, 400)
 
+    def test_team_roles_are_scoped_and_viewers_are_read_only(self):
+        _, owner = self.register(team_name="Role Isolation")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth, "Read Only Member")
+        member_id = member["user"]["id"]
+        changed = self.client.patch(
+            f"/api/team/members/{member_id}/role",
+            headers=owner_auth,
+            json={"role": "viewer"},
+        )
+        self.assertEqual(changed.status_code, 200, changed.text)
+
+        member_login = self.client.post(
+            "/api/auth/login",
+            json={"email": member["user"]["email"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(member_login.status_code, 200, member_login.text)
+        viewer_auth = {"Authorization": f"Bearer {member_login.json()['access_token']}"}
+        self.assertEqual(self.client.get("/api/reports/history", headers=viewer_auth).status_code, 200)
+        self.assertEqual(
+            self.client.post("/api/scan/sms", headers=viewer_auth, json={"message": "hello"}).status_code,
+            403,
+        )
+        team = self.client.get("/api/team/me", headers=viewer_auth)
+        self.assertEqual(team.status_code, 200, team.text)
+        self.assertEqual(
+            next(m for m in team.json()["members"] if m["id"] == member_id)["team_role"],
+            "viewer",
+        )
+
+    def test_only_owner_can_grant_administrator_role(self):
+        _, owner = self.register(team_name="Role Hierarchy")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, first = self.invite_and_accept(owner_auth, "First Member")
+        _, second = self.invite_and_accept(owner_auth, "Second Member")
+        promote_first = self.client.patch(
+            f"/api/team/members/{first['user']['id']}/role",
+            headers=owner_auth,
+            json={"role": "admin"},
+        )
+        promote_second = self.client.patch(
+            f"/api/team/members/{second['user']['id']}/role",
+            headers=owner_auth,
+            json={"role": "admin"},
+        )
+        self.assertEqual(promote_first.status_code, 200, promote_first.text)
+        self.assertEqual(promote_second.status_code, 200, promote_second.text)
+
+        admin_login = self.client.post(
+            "/api/auth/login",
+            json={"email": first["user"]["email"], "password": "a-strong-test-password"},
+        )
+        self.assertEqual(admin_login.status_code, 200, admin_login.text)
+        admin_auth = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+        denied = self.client.patch(
+            f"/api/team/members/{second['user']['id']}/role",
+            headers=admin_auth,
+            json={"role": "analyst"},
+        )
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{second['user']['id']}",
+                headers=admin_auth,
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/team/members/{first['user']['id']}",
+                headers=owner_auth,
+            ).status_code,
+            204,
+        )
+
     def test_team_invitation_requires_team_admin(self):
         _, owner = self.register(team_name="Red Team")
         owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}

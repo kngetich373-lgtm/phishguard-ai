@@ -8,7 +8,7 @@ from urllib.parse import urlsplit, urlunsplit
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_scan_user
+from app.auth import get_scan_user, require_scan_permission
 from app.database import get_db
 from app.models import User, Scan, Alert, ScanType, Verdict
 from app.schemas import URLScanRequest, ScanResult
@@ -71,6 +71,7 @@ async def scan_url(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(get_scan_user),
 ):
+    require_scan_permission(current_user)
     started = time.monotonic()
     try:
         normalized_url = normalize_and_validate_url(payload.url)
