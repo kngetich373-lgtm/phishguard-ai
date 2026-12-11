@@ -8,6 +8,7 @@ import { useAuth } from "../context/AuthContext";
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -19,7 +20,7 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      const res = await loginUser(email, password);
+      const res = await loginUser(email, password, mfaCode);
       login(res.data.access_token, res.data.user, res.data.refresh_token);
       navigate("/dashboard");
     } catch (err) {
@@ -132,6 +133,22 @@ export default function Login() {
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
+            </div>
+
+            <div className="group relative">
+              <label htmlFor="mfa-code" className="mb-1.5 block text-xs text-white/50">Authenticator or recovery code (if MFA is enabled)</label>
+              <input
+                id="mfa-code"
+                type="text"
+                inputMode="text"
+                autoComplete="one-time-code"
+                maxLength={16}
+                value={mfaCode}
+                onChange={(event) => setMfaCode(event.target.value.replace(/[^a-fA-F0-9]/g, "").slice(0, 16).toUpperCase())}
+                placeholder="6-digit code or 16-character recovery code"
+                aria-label="Authenticator or recovery code"
+                className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 text-[14px] font-mono tracking-widest text-white placeholder:text-white/30 focus:outline-none focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 transition-colors"
+              />
             </div>
 
             <div className="flex justify-end -mt-2">
