@@ -142,7 +142,7 @@ things are intentionally left as documented next steps rather than guessed at:
 2. **Switch to Postgres**: set `APP_ENV=production` and `DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/phishguard` in the root `.env`.
 3. **Gmail integration**: the OAuth flow is scaffolded but not wired to live credentials (that requires *your own* Google Cloud OAuth client — a security/consent-screen decision only you should make). See the detailed inline comment in `backend/app/routers/email_scanner.py`.
 4. **Multi-instance alerts**: the WebSocket manager is in-memory and works great for a single backend process. If you scale to multiple API workers/containers, back it with Redis pub/sub instead (noted in `websocket_manager.py`).
-5. **Threat-intel enrichment**: VirusTotal and Google Safe Browsing are not integrated; the scanners currently use heuristics.
+5. **Threat-intel enrichment**: the commercial Google Web Risk Lookup API is available as an opt-in URL-scanning provider. It is disabled by default; enabling it sends the full submitted URL, including query parameters, to Google. Configure `THREAT_INTEL_ENABLED=true` and `GOOGLE_WEB_RISK_API_KEY` only after privacy disclosure and consent. Provider outages are treated as unavailable, never as clean.
 6. **Operational readiness**: configure TLS termination, encrypted backups and restore drills, monitoring/alerting, and an incident-response process before public launch. Rate limiting is enabled; production requires Redis and fails closed if Redis protection is unavailable.
 
 ---
@@ -162,8 +162,35 @@ things are intentionally left as documented next steps rather than guessed at:
 | Delivery/shipping spoof | | ✅ | |
 | Attachment lures | | | ✅ |
 
-Every scan is scored 0–100 and classified: **0–29 Safe · 30–64 Suspicious · 65–84 Malicious · 85–100 Very Malicious.**
+URL risk scores are 0–100 and classified: **exactly 0 = Safe · 0 < score < 65 = Suspicious · 65 ≤ score < 85 = Malicious · 85 ≤ score ≤ 100 = Very Malicious.** A positive risk score is never labeled Safe. Official-domain allowlisting is exact registrable-domain matching; lookalike domains and deceptive subdomains are not trusted.
 
+
+Team owners can transfer ownership to another verified member from the Team page or via `POST /api/team/transfer-ownership`. The former owner becomes an admin, the new owner receives the owner role, and both accounts' active sessions are revoked. This allows the former owner to proceed with account deletion without orphaning a team.
+
+## Privacy controls and data retention
+
+Authenticated users can export their personal account profile, scan history, and alerts as JSON with `GET /api/privacy/export`, or permanently delete their personal scan history and associated alerts with `DELETE /api/privacy/scans`. These operations do not delete the account or other team members' records. Team administrators should review the impact of deleting scans they created that are visible to their team.
+
+Set `SCAN_RETENTION_DAYS` to a value from 1 to 3650 to enable automatic age-based deletion of scan records and their related alerts. The default `0` disables automatic scan deletion. Run the cleanup command from `backend/`:
+
+```bash
+python scripts/retention_cleanup.py              # dry run
+python scripts/retention_cleanup.py --execute    # apply deletion
+```
+
+Schedule the `--execute` command using your deployment's trusted scheduler only after choosing a retention period that matches your legal and product requirements. Expired one-time tokens, expired/revoked refresh tokens, and expired revoked-access-token records are cleaned on each execution even when scan retention is disabled. Configure backups separately; retention cleanup does not purge historical backups.
+
+## Detection evaluation
+
+Run the deterministic, offline URL-scanner evaluation against a labelled CSV (`url,label`, with labels `legitimate` or `phishing`):
+
+```bash
+cd backend
+python scripts/evaluate_detection.py datasets/smoke/url_detection_smoke.csv
+python scripts/evaluate_detection.py datasets/smoke/url_detection_smoke.csv --include-results
+```
+
+The evaluator disables live WHOIS, DNS, certificate-transparency, redirect, and external threat-intelligence requests. It reports precision, recall, F1, accuracy, false-positive/false-negative rates, confusion counts, and verdict distribution. The checked-in smoke dataset is synthetic and is only a pipeline/regression fixture; its metrics are **not** a claim of real-world accuracy. Production calibration requires a large, independently labelled, current, geographically diverse dataset with domain-level and time-based separation to avoid leakage.
 
 ## Production deployment
 

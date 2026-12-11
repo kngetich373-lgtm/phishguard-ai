@@ -1,4 +1,5 @@
 import json
+import re
 import logging
 import time
 import ipaddress
@@ -12,9 +13,10 @@ from app.auth import get_scan_user, require_scan_permission
 from app.database import get_db
 from app.models import User, Scan, Alert, ScanType, Verdict
 from app.schemas import URLScanRequest, ScanResult
-from app.services.url_detection import generate_report_with_reputation
+from app.services.url_detection import generate_report_with_reputation, is_trusted_official_domain
 from app.services.websocket_manager import manager
 from app.ml.ml_model import predict_url, ml_to_risk_factor
+from app.services.web_risk import check_url_reputation
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +45,20 @@ def normalize_and_validate_url(raw_url: str) -> str:
     if port not in {None, 80, 443}:
         raise ValueError("Only standard HTTP and HTTPS ports are allowed")
     host = parsed.hostname.lower()
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        hostname = host.rstrip(".")
+        labels = hostname.split(".")
+        if (
+            len(hostname) > 253
+            or not labels
+            or any(
+                not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in labels
+            )
+        ):
+            raise ValueError("URL contains an invalid hostname")
     if host in {"localhost"} or host.endswith(".localhost"):
         raise ValueError("Local and loopback hosts are not allowed")
     try:
@@ -79,15 +95,33 @@ async def scan_url(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     risk_factor = None
     ml_result = None
+    trusted_official_domain = is_trusted_official_domain(normalized_url)
     try:
-        ml_result = predict_url(normalized_url, check_live_signals=True)
-        risk_factor = ml_to_risk_factor(ml_result)
+        if not trusted_official_domain:
+            ml_result = predict_url(normalized_url, check_live_signals=True)
+            risk_factor = ml_to_risk_factor(ml_result)
     except Exception as exc:
         # ML is an enhancement, not a dependency - never let it take down
         # a scan the heuristic engine could've handled on its own.
         logger.warning("ML scoring failed; falling back to heuristics only", extra={"error_type": type(exc).__name__})
 
-    report = generate_report_with_reputation(normalized_url, risk_factor, check_live_signals=True)
+    # Third-party lookup is strictly opt-in: enabling it sends the full URL,
+    # including its path/query, to Google Web Risk. Provider failures are
+    # recorded as unavailable and never treated as a clean result.
+    safe_browsing_result = check_url_reputation(normalized_url)
+    safe_browsing_factor = safe_browsing_result.to_risk_factor()
+    active_factors = [factor for factor in (risk_factor, safe_browsing_factor) if factor]
+    combined_factor = None
+    if len(active_factors) == 1:
+        combined_factor = active_factors[0]
+    elif active_factors:
+        combined_factor = {
+            "points": min(100, sum(int(factor["points"]) for factor in active_factors)),
+            "reason": "Combined detection evidence: " + "; ".join(
+                str(factor["reason"]) for factor in active_factors
+            ),
+        }
+    report = generate_report_with_reputation(normalized_url, combined_factor, check_live_signals=True)
 
     score = report["risk_percentage"]
     verdict = report["verdict"]
@@ -126,7 +160,9 @@ async def scan_url(
         })
 
     unavailable = []
-    if ml_result is None:
+    if safe_browsing_result.status == "unavailable":
+        unavailable.append("google_web_risk")
+    if ml_result is None and not trusted_official_domain:
         unavailable.append("ml_model")
     if ml_result is not None:
         feats = ml_result.get("features_used", {})
@@ -146,7 +182,7 @@ async def scan_url(
 
     confidence_category = "low"
     confidence_score = 0.2
-    confidence_text = "insufficient evidence"
+    confidence_text = ("official registrable domain matched; model intentionally skipped" if trusted_official_domain else "insufficient evidence")
     if ml_result:
         if ml_result["confidence"].startswith("high"):
             confidence_category = "high"
@@ -180,7 +216,7 @@ async def scan_url(
         ml_model=ml_result["model_name"] if ml_result else None,
         ml_model_version=ml_result["model_version"] if ml_result else None,
         operating_mode="offline" if False else "online",
-        network_status="degraded" if unavailable and ml_result is not None else ("online" if ml_result else "ml_unavailable"),
+        network_status="degraded" if unavailable else ("online" if trusted_official_domain or ml_result or safe_browsing_result.status in {"clean", "match"} else "ml_unavailable"),
         degraded=bool(unavailable),
         scan_duration_ms=duration_ms,
         unavailable_signals=unavailable,
