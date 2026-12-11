@@ -1,5 +1,13 @@
 __pycache__
-*.pyc
+*.py[cod]
 .env
-phishguard.db
+.env.*
+!.env.example
+*.db
 .venv
+.git
+.pytest_cache
+.mypy_cache
+.coverage
+tests
+requirements-test.txt
