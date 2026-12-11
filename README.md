@@ -142,7 +142,7 @@ things are intentionally left as documented next steps rather than guessed at:
 2. **Switch to Postgres**: set `APP_ENV=production` and `DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/phishguard` in the root `.env`.
 3. **Gmail integration**: the OAuth flow is scaffolded but not wired to live credentials (that requires *your own* Google Cloud OAuth client — a security/consent-screen decision only you should make). See the detailed inline comment in `backend/app/routers/email_scanner.py`.
 4. **Multi-instance alerts**: the WebSocket manager is in-memory and works great for a single backend process. If you scale to multiple API workers/containers, back it with Redis pub/sub instead (noted in `websocket_manager.py`).
-5. **Threat-intel enrichment**: the commercial Google Web Risk Lookup API is available as an opt-in URL-scanning provider. It is disabled by default; enabling it sends the full submitted URL, including query parameters, to Google. Configure `THREAT_INTEL_ENABLED=true` and `GOOGLE_WEB_RISK_API_KEY` only after privacy disclosure and consent. Provider outages are treated as unavailable, never as clean.
+5. **Threat-intel enrichment**: the commercial Google Web Risk Lookup API is disabled by default and requires `THREAT_INTEL_ENABLED=true`, `GOOGLE_WEB_RISK_API_KEY`, and separate per-scan user consent. URL scans send the full URL (including path/query) only when the user checks the consent box. SMS/email scans send only extracted embedded URLs, not message/email text, subject, or sender. Provider outages are treated as unavailable, never as clean.
 6. **Operational readiness**: configure TLS termination, encrypted backups and restore drills, monitoring/alerting, and an incident-response process before public launch. Rate limiting is enabled; production requires Redis and fails closed if Redis protection is unavailable.
 
 ---
@@ -169,9 +169,15 @@ URL risk scores are 0–100 and classified: **exactly 0 = Safe · 0 < score < 65
 
 The API exposes `/api/health` and `/api/health/live` for liveness checks and `/api/ready` for readiness. Readiness checks the database and, in production, the Alembic migration state and configured Redis service. Configure your load balancer/container orchestrator to restart unhealthy instances based on liveness and route traffic only to ready instances. Every response includes an `X-Request-ID`; valid caller-provided IDs are preserved, while invalid values are replaced with a generated UUID. Structured request-completion logs include the request ID, method, path (never query parameters), status, and duration. Do not place credentials or personal data in custom request IDs.
 
+## Prometheus metrics
+
+An optional `/metrics` endpoint exports request counters and latency histograms with bounded labels (HTTP method, route template, and status code). It is disabled by default. To enable it, set `METRICS_ENABLED=true` and provide a random `METRICS_TOKEN` of at least 32 characters. Scrapers must send `Authorization: Bearer <token>` or `X-Metrics-Token`. Keep the endpoint on a private network and do not publish it through the public reverse proxy. Metrics do not include request bodies, query strings, raw paths, email addresses, or scanned URLs.
+
 ## Multi-factor authentication
 
 Users can configure TOTP-based MFA from the Account Security page. Enabling MFA issues ten single-use recovery codes; the raw codes are shown once, while only SHA-256 hashes are stored. Each recovery code can be used once at login as an alternative to a TOTP code. Disabling MFA requires a fresh TOTP code and invalidates existing sessions. Recovery codes are deleted when MFA is disabled or the account is deleted. Keep the displayed codes in a secure password manager; they are not recoverable by support.
+
+Team owners can transfer ownership to another verified member from the Team page or via `POST /api/team/transfer-ownership`. The former owner becomes an admin, the new owner receives the owner role, and both accounts' active sessions are revoked. This allows the former owner to proceed with account deletion without orphaning a team.
 
 ## Privacy controls and data retention
 

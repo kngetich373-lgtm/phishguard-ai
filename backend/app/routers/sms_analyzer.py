@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Scan, Alert, ScanType, Verdict
 from app.schemas import SMSScanRequest, ScanResult
-from app.services.sms_detection import score_sms
+from app.services.sms_detection import score_sms, URL_PATTERN
+from app.services.text_threat_intel import check_embedded_links
 from app.services.scoring import classify
 from app.services.websocket_manager import manager
 from app.auth import get_scan_user, require_scan_permission
@@ -23,6 +24,13 @@ async def scan_sms(
 ):
     require_scan_permission(current_user)
     score, reasons = score_sms(payload.message, payload.sender)
+    threat_intel = check_embedded_links(
+        URL_PATTERN.findall(payload.message),
+        payload.share_with_google_web_risk,
+    )
+    if threat_intel["risk_points"]:
+        score = max(score, threat_intel["risk_points"])
+    reasons.extend(threat_intel["reasons"])
     verdict = classify(score)
 
     scan = Scan(
@@ -65,4 +73,6 @@ async def scan_sms(
         risk_score=scan.risk_score,
         reasons=reasons,
         created_at=scan.created_at,
+        degraded=threat_intel["unavailable"],
+        unavailable_signals=["google_web_risk"] if threat_intel["unavailable"] else [],
     )

@@ -13,7 +13,9 @@ from contextvars import ContextVar
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
@@ -24,6 +26,7 @@ from sqlalchemy import text
 from redis.asyncio import Redis
 from app.routers import auth, url_scanner, sms_analyzer, email_scanner, alerts, reports, team, privacy
 from app.services.websocket_manager import manager
+from app.services.metrics import metrics_authorized, record_http_request
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -69,8 +72,10 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         token = request_id_context.set(request_id)
         started = time.monotonic()
+        status_code = 500
         try:
             response = await call_next(request)
+            status_code = response.status_code
             response.headers["X-Request-ID"] = request_id
             logger.info(
                 "http_request_completed method=%s path=%s status=%s duration_ms=%s",
@@ -81,6 +86,11 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
             )
             return response
         finally:
+            duration = time.monotonic() - started
+            if settings.metrics_enabled and request.url.path != "/metrics":
+                route_obj = request.scope.get("route")
+                route_template = getattr(route_obj, "path", "unmatched")
+                record_http_request(request.method, route_template, status_code, duration)
             request_id_context.reset(token)
 
 
@@ -203,6 +213,25 @@ async def health():
 @app.get("/api/health/live")
 async def liveness():
     return {"status": "alive"}
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics_endpoint(request: Request):
+    if not settings.metrics_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    authorization = request.headers.get("authorization", "")
+    token = (
+        authorization[7:]
+        if authorization.lower().startswith("bearer ")
+        else request.headers.get("x-metrics-token")
+    )
+    if not metrics_authorized(token, settings.metrics_token):
+        raise HTTPException(status_code=401, detail="Metrics authentication required")
+    return Response(
+        content=generate_latest(),
+        media_type=CONTENT_TYPE_LATEST,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/ready")
