@@ -62,3 +62,24 @@ def provisioning_uri(secret: str, email: str) -> str:
         f"otpauth://totp/{label}?secret={secret}&issuer={quote(issuer)}"
         "&algorithm=SHA1&digits=6&period=30"
     )
+
+
+
+def matching_totp_counter(
+    secret: str,
+    code: str | None,
+    timestamp: int | None = None,
+) -> int | None:
+    """Return the newest matching TOTP counter in the allowed clock-skew window."""
+    if not code or len(code) != 6 or not code.isdigit():
+        return None
+    now = timestamp if timestamp is not None else int(time.time())
+    current_counter = now // 30
+    for counter in sorted(
+        (current_counter - 1, current_counter, current_counter + 1),
+        reverse=True,
+    ):
+        expected = totp_code(secret, counter * 30)
+        if hmac.compare_digest(expected, code):
+            return counter
+    return None
