@@ -84,17 +84,14 @@ async def _github_identity(client, token: dict) -> tuple[str, str, str]:
     profile_response = await client.get("user", token=token)
     profile_response.raise_for_status()
     profile = profile_response.json()
-    email = profile.get("email")
-    if not email:
-        emails_response = await client.get("user/emails", token=token)
-        emails_response.raise_for_status()
-        verified = [
-            item for item in emails_response.json()
-            if item.get("verified") is True and item.get("primary") is True
-        ]
-        if not verified:
-            verified = [item for item in emails_response.json() if item.get("verified") is True]
-        email = verified[0].get("email") if verified else None
+    # Only use an address GitHub explicitly marks as verified.
+    emails_response = await client.get("user/emails", token=token)
+    emails_response.raise_for_status()
+    email_records = emails_response.json()
+    verified = [item for item in email_records if item.get("verified") is True and item.get("primary") is True]
+    if not verified:
+        verified = [item for item in email_records if item.get("verified") is True]
+    email = verified[0].get("email") if verified else None
     if not email:
         raise HTTPException(status_code=403, detail="Add and verify an email address in your GitHub account before continuing")
     return email.strip().lower(), profile.get("name") or profile.get("login") or "", str(profile.get("id") or "")
