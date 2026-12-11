@@ -8,6 +8,7 @@ export default function Register() {
   const [form, setForm] = useState({ full_name: "", email: "", password: "", team_name: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [verificationMessage, setVerificationMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -20,6 +21,10 @@ export default function Register() {
     setLoading(true);
     try {
       const res = await registerUser(form);
+      if (res.data.user?.is_email_verified === false) {
+        setVerificationMessage("We sent a verification link to " + form.email + ". Open that link to activate your account before signing in.");
+        return;
+      }
       login(res.data.access_token, res.data.user, res.data.refresh_token);
       navigate("/dashboard");
     } catch (err) {
@@ -121,7 +126,7 @@ export default function Register() {
                 id="password"
                 type={showPassword ? "text" : "password"}
                 required
-                minLength={8}
+                minLength={12}
                 value={form.password}
                 onChange={update("password")}
                 placeholder=" "
@@ -136,7 +141,7 @@ export default function Register() {
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
-              <p className="mt-1.5 ml-1 text-[11.5px] text-white/30">At least 8 characters</p>
+              <p className="mt-1.5 ml-1 text-[11.5px] text-white/30">At least 12 characters</p>
             </div>
 
             {/* team name */}
@@ -152,6 +157,13 @@ export default function Register() {
               <label htmlFor="team_name" className={labelClass}>Team name</label>
               <p className="mt-1.5 ml-1 text-[11.5px] text-white/30">Optional — creates a business workspace</p>
             </div>
+
+            {verificationMessage && (
+              <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5">
+                <Mail className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <p className="text-emerald-300 text-[13px] leading-snug">{verificationMessage}</p>
+              </div>
+            )}
 
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2.5">
