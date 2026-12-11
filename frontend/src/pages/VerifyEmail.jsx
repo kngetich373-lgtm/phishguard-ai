@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
 import { confirmEmailVerification } from "../api/client";
 
 export default function VerifyEmail() {
   const [params] = useSearchParams();
-  const token = params.get("token") || "";
+  const navigate = useNavigate();
+  const [token] = useState(() => params.get("token") || "");
+  const hasTokenParam = params.has("token");
   const attempted = useRef(false);
   const [state, setState] = useState("loading");
   const [message, setMessage] = useState("Verifying your email address…");
 
   useEffect(() => {
+    if (hasTokenParam) navigate("/verify-email", { replace: true });
     if (attempted.current) return;
     attempted.current = true;
     if (!token) {
@@ -27,7 +30,7 @@ export default function VerifyEmail() {
         setState("error");
         setMessage(error.response?.data?.detail || "This verification link is invalid or has expired.");
       });
-  }, [token]);
+  }, [token, hasTokenParam, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-black px-4 py-10">

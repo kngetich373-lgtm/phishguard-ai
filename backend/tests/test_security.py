@@ -335,6 +335,32 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(locked.status_code, 423)
 
+    def test_sms_and_email_scan_inputs_have_strict_size_and_content_limits(self):
+        self.assertEqual(
+            self.client.post("/api/scan/sms", json={"message": "x" * 10_001}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/scan/sms", json={"message": "   "}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/scan/email", json={"body": "x" * 20_001}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/scan/email", json={"body": "  "}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/scan/sms", json={"message": "hello\x00world"}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/scan/email", json={"body": "hello", "sender": "x" * 321}).status_code,
+            422,
+        )
+
     def test_email_verification_required_blocks_session_until_token_is_consumed(self):
         sent = {}
 
@@ -460,6 +486,59 @@ class SecurityTests(unittest.TestCase):
             ).status_code,
             200,
         )
+
+
+    def test_team_owner_can_transfer_ownership_and_sessions_are_revoked(self):
+        email, owner = self.register(team_name="Transferable Team")
+        owner_auth = {"Authorization": f"Bearer {owner['access_token']}"}
+        _, member = self.invite_and_accept(owner_auth)
+        new_owner_id = member["user"]["id"]
+
+        transferred = self.client.post(
+            "/api/team/transfer-ownership",
+            headers=owner_auth,
+            json={"new_owner_id": new_owner_id},
+        )
+        self.assertEqual(transferred.status_code, 200, transferred.text)
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers=owner_auth).status_code,
+            401,
+        )
+
+        self.assertEqual(
+            self.client.get(
+                "/api/auth/me",
+                headers={"Authorization": f"Bearer {member['access_token']}"},
+            ).status_code,
+            401,
+        )
+        new_owner_login = self.client.post(
+            "/api/auth/login",
+            json={
+                "email": member["user"]["email"],
+                "password": "a-strong-test-password",
+            },
+        )
+        self.assertEqual(new_owner_login.status_code, 200, new_owner_login.text)
+        new_owner_auth = {"Authorization": f"Bearer {new_owner_login.json()['access_token']}"}
+        team = self.client.get("/api/team/me", headers=new_owner_auth)
+        self.assertEqual(team.status_code, 200, team.text)
+        roles = {item["email"]: item["team_role"] for item in team.json()["members"]}
+        self.assertEqual(roles[email], "admin")
+        self.assertEqual(roles[member["user"]["email"]], "owner")
+
+        old_owner_login = self.client.post(
+            "/api/auth/login",
+            json={"email": email, "password": "a-strong-test-password"},
+        )
+        self.assertEqual(old_owner_login.status_code, 200, old_owner_login.text)
+        admin_auth = {"Authorization": f"Bearer {old_owner_login.json()['access_token']}"}
+        forbidden = self.client.post(
+            "/api/team/transfer-ownership",
+            headers=admin_auth,
+            json={"new_owner_id": new_owner_id},
+        )
+        self.assertEqual(forbidden.status_code, 403)
 
     def test_scan_history_and_alerts_are_isolated_by_owner(self):
         _, alice = self.register()

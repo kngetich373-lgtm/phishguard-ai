@@ -24,6 +24,13 @@ class TeamInviteRequest(BaseModel):
     full_name: str = Field(default="", max_length=120)
 
 
+
+
+
+class TeamOwnershipTransferRequest(BaseModel):
+    new_owner_id: str = Field(min_length=1, max_length=64)
+
+
 class TeamRoleUpdate(BaseModel):
     role: Literal["admin", "analyst", "viewer"]
 
@@ -93,6 +100,18 @@ class OneTimeTokenRequest(BaseModel):
         return value
 
 
+class AccountDeletionRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+    mfa_code: str | None = Field(default=None, pattern=r"^\d{6}$")
+
+    @field_validator("password")
+    @classmethod
+    def deletion_password_fits_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes")
+        return value
+
+
 class MessageResponse(BaseModel):
     message: str
 
@@ -112,14 +131,44 @@ class URLScanRequest(BaseModel):
 
 
 class SMSScanRequest(BaseModel):
-    message: str
-    sender: str | None = None
+    message: str = Field(min_length=1, max_length=10_000)
+    sender: str | None = Field(default=None, max_length=256)
+
+    @field_validator("message")
+    @classmethod
+    def sms_message_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message must contain non-whitespace characters")
+        if "\x00" in value:
+            raise ValueError("Message cannot contain null bytes")
+        return value
+
+    @field_validator("sender")
+    @classmethod
+    def normalize_sms_sender(cls, value: str | None) -> str | None:
+        value = value.strip() if value else None
+        return value or None
 
 
 class EmailScanRequest(BaseModel):
-    subject: str = ""
-    body: str
-    sender: str | None = None
+    subject: str = Field(default="", max_length=998)
+    body: str = Field(min_length=1, max_length=20_000)
+    sender: str | None = Field(default=None, max_length=320)
+
+    @field_validator("body")
+    @classmethod
+    def email_body_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Email body must contain non-whitespace characters")
+        if "\x00" in value:
+            raise ValueError("Email body cannot contain null bytes")
+        return value
+
+    @field_validator("sender")
+    @classmethod
+    def normalize_email_sender(cls, value: str | None) -> str | None:
+        value = value.strip() if value else None
+        return value or None
 
 
 class ScanResult(BaseModel):

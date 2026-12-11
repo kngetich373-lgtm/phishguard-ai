@@ -1,11 +1,16 @@
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Lock, Loader2, ShieldCheck, AlertCircle } from "lucide-react";
 import { confirmPasswordReset } from "../api/client";
 
 export default function ResetPassword() {
   const [params] = useSearchParams();
-  const token = params.get("token") || "";
+  const navigate = useNavigate();
+  const [token] = useState(() => params.get("token") || "");
+  const hasTokenParam = params.has("token");
+  useEffect(() => {
+    if (hasTokenParam) navigate("/reset-password", { replace: true });
+  }, [hasTokenParam, navigate]);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
