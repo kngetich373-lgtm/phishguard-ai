@@ -8,6 +8,7 @@ sensitive data, prize/lottery bait, spoofed shortcodes, and embedded links
 import re
 
 from app.services.url_detection import score_url
+from app.ml.text_model import predict_text
 
 URGENCY_PHRASES = [
     "act now", "immediately", "urgent", "verify now", "24 hours",
@@ -87,6 +88,19 @@ def score_sms(message: str, sender: str | None = None) -> tuple[float, list[str]
     if letters and sum(1 for c in letters if c.isupper()) / len(letters) > 0.6 and len(letters) > 15:
         score += 10
         reasons.append("Message is written mostly in capital letters")
+
+    # The trained text classifier complements, rather than replaces, the
+    # existing URL reputation and social-engineering rules.
+    try:
+        ml_result = predict_text("sms", message)
+    except Exception:
+        ml_result = None
+    if ml_result and ml_result["risk_score"] > 0:
+        score = max(score, ml_result["risk_score"])
+        reasons.append(
+            f"SMS text ML model estimates {ml_result['probability'] * 100:.1f}% phishing probability "
+            f"(operating threshold {ml_result['threshold'] * 100:.1f}%)"
+        )
 
     score = max(0.0, min(100.0, score))
     if not reasons:
