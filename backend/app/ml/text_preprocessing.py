@@ -14,8 +14,8 @@ def prepare_text(value: str | None) -> str:
     """Normalize content while masking direct identifiers and URLs."""
     text = html.unescape(str(value or ""))
     text = _HTML_RE.sub(" ", text)
-    text = _URL_RE.sub(" URLTOKEN ", text)
     text = _EMAIL_RE.sub(" EMAILTOKEN ", text)
+    text = _URL_RE.sub(" URLTOKEN ", text)
     text = _PHONE_RE.sub(" PHONETOKEN ", text)
     text = _LONG_NUMBER_RE.sub(" NUMTOKEN ", text)
     return _SPACE_RE.sub(" ", text).strip().lower()
