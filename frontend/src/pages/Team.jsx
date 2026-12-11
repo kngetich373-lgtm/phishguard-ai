@@ -64,7 +64,7 @@ export default function Team() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-12">
+    <main className="pg-page"><div className="pg-container max-w-4xl">
       <div className="flex items-center gap-2.5 mb-1">
         <Users className="w-6 h-6 text-brand" />
         <h1 className="font-display text-2xl font-semibold">Team</h1>
