@@ -277,6 +277,6 @@ export default function Privacy() {
           </Card>
         </div>
       </div>
-    </div></main>
+    </main>
   );
 }
