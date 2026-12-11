@@ -60,6 +60,7 @@ class UserOut(BaseModel):
     is_admin: bool
     team_id: str | None
     team_role: str | None = None
+    is_email_verified: bool = True
 
     class Config:
         from_attributes = True
