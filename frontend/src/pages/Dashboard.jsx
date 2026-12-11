@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LayoutDashboard, ShieldCheck, ShieldAlert, ShieldX, Activity } from "lucide-react";
+import { LayoutDashboard, ShieldCheck, ShieldAlert, ShieldX, Activity, RefreshCw, AlertTriangle } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { fetchSummary } from "../api/client";
 
@@ -83,12 +83,27 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function Dashboard() {
   const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadSummary = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetchSummary();
+      setSummary(response.data);
+    } catch {
+      setError("We couldn't load the dashboard data. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    fetchSummary().then((res) => setSummary(res.data)).catch(() => {});
+    loadSummary();
   }, []);
 
-  if (!summary) {
+  if (loading && !summary) {
     return (
       <div className="min-h-screen bg-[#F7F4ED] flex items-center justify-center">
         <div className="flex items-center gap-3 text-[#6F7971] text-[14px]">
@@ -98,6 +113,23 @@ export default function Dashboard() {
       </div>
     );
   }
+
+  if (error && !summary) {
+    return (
+      <div className="min-h-screen bg-[#F7F4ED] flex items-center justify-center px-6">
+        <div className="max-w-md text-center">
+          <AlertTriangle className="mx-auto h-7 w-7 text-[#B64A3F]" />
+          <h1 className="mt-3 text-lg font-semibold text-[#252D29]">Dashboard unavailable</h1>
+          <p className="mt-2 text-sm text-[#6F7971]">{error}</p>
+          <button onClick={loadSummary} disabled={loading} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#287A58] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!summary) return null;
 
   const pieData = [
     { name: "Safe", value: summary.safe_count ?? 0, key: "safe" },
@@ -111,13 +143,8 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#F7F4ED] relative">
-      <div
-        className="pointer-events-none fixed inset-0 opacity-[0.05]"
-        style={{
-          backgroundImage: "linear-gradient(#C7653D 1px, transparent 1px), linear-gradient(90deg, #C7653D 1px, transparent 1px)",
-          backgroundSize: "44px 44px",
-        }}
-      />
+      {error && <div role="alert" className="mx-auto max-w-6xl px-4 pt-4 text-sm text-[#B64A3F]">{error} <button onClick={loadSummary} className="underline">Retry</button></div>}
+      <div className="pointer-events-none fixed inset-0 opacity-[0.05]" style={{ backgroundImage: "linear-gradient(#C7653D 1px, transparent 1px), linear-gradient(90deg, #C7653D 1px, transparent 1px)", backgroundSize: "44px 44px" }} />
       <div className="pointer-events-none fixed -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-orange/[0.08] blur-[120px] rounded-full" />
 
       <div className="relative mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
@@ -173,16 +200,10 @@ export default function Dashboard() {
           <div>
             {recentScans.length === 0 && <p className="text-[13.5px] text-[#6F7971]">No scans yet.</p>}
             {recentScans.map((s, i) => (
-              <div
-                key={s.id || `${s.scan_type || "scan"}-${s.created_at || i}`}
-                className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E8E2D8] last:border-0 hover:bg-[#C7653D]/[0.03] transition-colors duration-200 rounded-lg px-2 -mx-2 animate-[fadeInUp_.5s_ease_both]"
-                style={{ animationDelay: `${560 + i * 40}ms` }}
-              >
+              <div key={s.id || `${s.scan_type || "scan"}-${s.created_at || i}`} className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E8E2D8] last:border-0 hover:bg-[#C7653D]/[0.03] transition-colors duration-200 rounded-lg px-2 -mx-2 animate-[fadeInUp_.5s_ease_both]" style={{ animationDelay: `${560 + i * 40}ms` }}>
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] font-mono text-[#252D29]/90 truncate">{s.input_value || "Scan record"}</p>
-                  <p className="text-[11.5px] text-[#6F7971]">
-                    {String(s.scan_type || "scan").toUpperCase()} · {s.created_at ? new Date(s.created_at).toLocaleString() : "Date unavailable"}
-                  </p>
+                  <p className="text-[11.5px] text-[#6F7971]">{String(s.scan_type || "scan").toUpperCase()} · {s.created_at ? new Date(s.created_at).toLocaleString() : "Date unavailable"}</p>
                 </div>
                 <VerdictBadge verdict={s.verdict} />
               </div>
@@ -196,7 +217,8 @@ export default function Dashboard() {
         @keyframes radarPulse { 0% { transform: scale(0.9); opacity: 0.8; } 100% { transform: scale(2.2); opacity: 0; } }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-      `}</style>
+      `}
+      </style>
     </div>
   );
 }
