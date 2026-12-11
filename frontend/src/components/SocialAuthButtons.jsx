@@ -30,6 +30,7 @@ export default function SocialAuthButtons() {
   const buttonClass = "w-full flex items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] py-3 text-[13px] font-medium text-white/85 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-emerald-400/40";
 
   return (
+    <>
     <div className="space-y-3">
       {providers.google && (
         <button type="button" onClick={() => start("google")} className={buttonClass}>
@@ -45,5 +46,6 @@ export default function SocialAuthButtons() {
       )}
     </div>
     <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-white/30"><span className="h-px flex-1 bg-white/10" />or continue with email<span className="h-px flex-1 bg-white/10" /></div>
+    </>
   );
 }
