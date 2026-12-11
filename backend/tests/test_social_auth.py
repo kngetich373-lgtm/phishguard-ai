@@ -23,15 +23,15 @@ class FakeResponse:
 
 
 class SocialAuthIdentityTests(unittest.IsolatedAsyncioTestCase):
-    def test_google_requires_verified_email_and_normalizes_address(self):
-        email, name, subject = __import__("asyncio").run(_google_identity({
+    async def test_google_requires_verified_email_and_normalizes_address(self):
+        email, name, subject = await _google_identity({
             "userinfo": {
                 "email": "Person@Example.com",
                 "email_verified": True,
                 "name": "Example Person",
                 "sub": "google-subject",
             }
-        }))
+        })
         self.assertEqual(email, "person@example.com")
         self.assertEqual(name, "Example Person")
         self.assertEqual(subject, "google-subject")
