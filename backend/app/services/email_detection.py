@@ -35,7 +35,7 @@ def _domain_of(email_addr: str) -> str:
     return match.group(1).lower() if match else ""
 
 
-def score_email(subject: str, body: str, sender: str | None = None) -> tuple[float, list[str]]:
+def score_email(subject: str, body: str, sender: str | None = None, check_live_signals: bool = True) -> tuple[float, list[str]]:
     reasons: list[str] = []
     score = 0.0
     full_text = f"{subject}\n{body}".lower()
@@ -79,7 +79,7 @@ def score_email(subject: str, body: str, sender: str | None = None) -> tuple[flo
     if urls_found:
         worst_url_score = 0.0
         for u in urls_found[:5]:
-            u_score, _ = score_url(u)
+            u_score, _ = score_url(u, check_domain_age=check_live_signals)
             worst_url_score = max(worst_url_score, u_score)
         if worst_url_score >= 30:
             score += 20

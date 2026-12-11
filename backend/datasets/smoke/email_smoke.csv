@@ -1,0 +1,21 @@
+subject,body,sender,label
+"Appointment confirmation","Your appointment is confirmed for Tuesday at 10:30. Please contact the clinic if you need to reschedule.",appointments@clinic.example.com,legitimate
+"Monthly statement ready","Your monthly statement is ready. Sign in through the official mobile application to review it.",statements@bank.example.com,legitimate
+"Delivery completed","Your parcel was delivered to the address on your order. Thank you for shopping with us.",shipping@retailer.example.com,legitimate
+"Course registration reminder","Registration for the next semester closes on Friday. Visit the university portal when convenient.",registrar@university.example.com,legitimate
+"Payment receipt","We received your payment. This email is your receipt for your records.",receipts@merchant.example.com,legitimate
+"Flight itinerary","Your flight booking is confirmed. Your itinerary is available in the airline application.",travel@airline.example.com,legitimate
+"Service maintenance notice","Scheduled maintenance will take place on Sunday. No action is required from you.",status@service.example.com,legitimate
+"Prescription ready","Your prescription is ready for collection. Please bring your collection reference.",pharmacy@health.example.com,legitimate
+"Meeting notes","Thank you for attending. The meeting notes are available in the shared workspace.",team@company.example.com,legitimate
+"Password changed","Your password was changed successfully. If you did not make this change, contact support using the official app.",security@service.example.com,legitimate
+"PayPal account suspended","URGENT: Your PayPal account is suspended. Verify now and send your password and OTP immediately.",security-alert@paypal-support.example.com,phishing
+"Google security verification","Your Google account has unusual activity. Confirm your identity and provide your verification code within 24 hours.",google-security@account-check.example.com,phishing
+"Congratulations winner","You have won a cash reward. Claim your prize now and provide your card number and CVV.",winner@lottery-claim.example.com,phishing
+"Invoice attached","Open the attachment immediately and enter your login details to release the payment.",billing@invoice-portal.example.com,phishing
+"Delivery fee required","Your parcel is on hold. Pay customs fee now and verify your card number using this link: http://delivery-pay.example.com/claim",delivery@parcel-fees.example.com,phishing
+"Account locked","Final notice: your bank account is locked. Confirm your identity and password immediately.",alerts@secure-banking-login.example.com,phishing
+"Crypto wallet recovery","Recover your wallet now. Reply with your seed phrase and one-time password to prevent loss.",support@wallet-recovery.example.com,phishing
+"Microsoft password expiry","Your Microsoft password expires today. Verify now at http://microsoft-login.example.com/reset and enter your login details.",admin@microsoft-help.example.com,phishing
+"Tax refund claim","Claim your government tax refund immediately. Provide your card number and verification code.",refund@tax-office-claim.example.com,phishing
+"Urgent account action","Your account will be suspended. Act now, confirm your identity and send your OTP.",helpdesk@account-verify.example.com,phishing

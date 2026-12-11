@@ -6,6 +6,7 @@ import RiskGauge from "../components/RiskGauge";
 
 export default function UrlScanner() {
   const [url, setUrl] = useState("");
+  const [shareWithGoogleWebRisk, setShareWithGoogleWebRisk] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -17,7 +18,7 @@ export default function UrlScanner() {
     setError("");
     setResult(null);
     try {
-      const res = await scanUrl(url.trim());
+      const res = await scanUrl(url.trim(), shareWithGoogleWebRisk);
       setResult(res.data);
     } catch (err) {
       setError("Couldn't scan that URL. Please try again.");
@@ -35,16 +36,20 @@ export default function UrlScanner() {
       <p className="text-ink/50 text-[14px] mb-8">Paste any link to check it for phishing indicators before you click.</p>
 
       <Card className="p-6">
-        <form onSubmit={handleSubmit} className="flex gap-3">
+        <form onSubmit={handleSubmit} className="flex flex-wrap gap-3">
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://example.com/reset-password"
-            className="flex-1 border border-line rounded-md px-3.5 py-2.5 text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
+            className="flex-1 min-w-0 border border-line rounded-md px-3.5 py-2.5 text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
           />
           <Button type="submit" disabled={loading}>
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Scan URL"}
           </Button>
+          <label className="w-full flex items-start gap-2 text-xs text-ink/55">
+            <input type="checkbox" checked={shareWithGoogleWebRisk} onChange={(e) => setShareWithGoogleWebRisk(e.target.checked)} className="mt-0.5 accent-emerald-600" />
+            <span>Optional: send this full URL, including its path and query parameters, to Google Web Risk for an additional threat-intelligence check. Only enabled when the service is configured.</span>
+          </label>
         </form>
       </Card>
 

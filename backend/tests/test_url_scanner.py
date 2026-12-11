@@ -77,6 +77,24 @@ class UrlScannerTests(unittest.TestCase):
                 self.assertEqual(report["risk_percentage"], 0)
                 self.assertEqual(report["verdict"], "safe")
 
+
+    def test_unrecognized_subdomains_do_not_receive_trusted_domain_bypass(self):
+        from app.services.url_detection import is_trusted_official_domain
+
+        self.assertTrue(is_trusted_official_domain("https://paypal.com"))
+        self.assertTrue(is_trusted_official_domain("https://www.paypal.com"))
+        self.assertFalse(is_trusted_official_domain("https://attacker.paypal.com"))
+        self.assertFalse(is_trusted_official_domain("https://secure-google.google.com"))
+
+
+    def test_unrecognized_subdomains_do_not_receive_trusted_domain_bypass(self):
+        from app.services.url_detection import is_trusted_official_domain
+
+        self.assertTrue(is_trusted_official_domain("https://paypal.com"))
+        self.assertTrue(is_trusted_official_domain("https://www.paypal.com"))
+        self.assertFalse(is_trusted_official_domain("https://attacker.paypal.com"))
+        self.assertFalse(is_trusted_official_domain("https://secure-google.google.com"))
+
     def test_tiny_positive_risk_never_rounds_to_safe_zero(self):
         with patch(
             "app.services.url_detection._collect_risk_factors",
