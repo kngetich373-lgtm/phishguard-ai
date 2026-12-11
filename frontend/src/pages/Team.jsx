@@ -64,7 +64,7 @@ export default function Team() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-12">
+    <main className="pg-page"><div className="pg-container max-w-4xl">
       <div className="flex items-center gap-2.5 mb-1">
         <Users className="w-6 h-6 text-brand" />
         <h1 className="font-display text-2xl font-semibold">Team</h1>
@@ -94,7 +94,7 @@ export default function Team() {
                     {!member.is_email_verified && <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">INVITED</span>}
                     <span className="text-[11px] font-semibold text-ink/55 bg-ink/[0.05] px-2 py-0.5 rounded-full">{(member.team_role || (member.is_admin ? "owner" : "analyst")).toUpperCase()}</span>
                     {(user?.team_role === "owner" || user?.team_role === "admin") && member.id !== user.id && member.team_role !== "owner" && (
-                      <select aria-label={`Role for ${member.email}`} value={member.team_role || "analyst"} onChange={(e) => handleRoleChange(member, e.target.value)} className="border border-line rounded-md px-2 py-1 text-xs bg-white">
+                      <select aria-label={`Role for ${member.email}`} value={member.team_role || "analyst"} onChange={(e) => handleRoleChange(member, e.target.value)} className="pg-input min-h-9 rounded-lg px-2 py-1 text-xs">
                         {user?.team_role === "owner" && <option value="admin">Admin</option>}
                         <option value="analyst">Analyst</option><option value="viewer">Viewer</option>
                       </select>
@@ -117,7 +117,7 @@ export default function Team() {
               <form onSubmit={handleInvite} className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <input required maxLength={120} placeholder="Full name" value={inviteForm.full_name}
                   onChange={(e) => setInviteForm({ ...inviteForm, full_name: e.target.value })}
-                  className="border border-line rounded-md px-3 py-2 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-brand/30" />
+                  className="pg-input text-sm" />
                 <input required type="email" placeholder="Email" value={inviteForm.email}
                   onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
                   className="border border-line rounded-md px-3 py-2 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-brand/30" />
@@ -129,6 +129,6 @@ export default function Team() {
           )}
         </>
       )}
-    </div>
+    </div></main>
   );
 }
