@@ -26,7 +26,7 @@ function useCountUp(target, duration = 900) {
 function Card({ children, className = "", delay = 0 }) {
   return (
     <div
-      className={`rounded-2xl border border-[#E8E2D8] bg-[#FFFEFB] backdrop-blur-sm shadow-[0_1px_0_rgba(255,255,255,0.02)_inset] animate-[fadeInUp_.6s_ease_both] ${className}`}
+      className={`rounded-2xl border border-[#EEDFD6] bg-[#FFFEFC] backdrop-blur-sm shadow-[0_1px_0_rgba(255,255,255,0.02)_inset] animate-[fadeInUp_.6s_ease_both] ${className}`}
       style={{ animationDelay: `${delay}ms` }}
     >
       {children}
@@ -37,13 +37,13 @@ function Card({ children, className = "", delay = 0 }) {
 function Stat({ label, value, accent, icon: Icon, delay }) {
   const n = useCountUp(typeof value === "number" ? value : 0);
   return (
-    <Card delay={delay} className="p-5 relative overflow-hidden group hover:border-[#C7653D]/40 transition-colors duration-300">
+    <Card delay={delay} className="p-5 relative overflow-hidden group hover:border-[#D97757]/40 transition-colors duration-300">
       <div className="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-orange/5 blur-2xl group-hover:bg-orange/10 transition-all duration-500" />
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[11.5px] font-medium tracking-wide uppercase text-[#6F7971]">{label}</p>
-        {Icon && <Icon className={`w-4 h-4 ${accent || "text-[#C7653D]"}`} strokeWidth={2} />}
+        <p className="text-[11.5px] font-medium tracking-wide uppercase text-[#78665E]">{label}</p>
+        {Icon && <Icon className={`w-4 h-4 ${accent || "text-[#D97757]"}`} strokeWidth={2} />}
       </div>
-      <p className={`font-mono text-[28px] font-semibold tabular-nums ${accent || "text-[#252D29]"}`}>
+      <p className={`font-mono text-[28px] font-semibold tabular-nums ${accent || "text-[#30231D]"}`}>
         {n.toLocaleString()}
       </p>
     </Card>
@@ -58,7 +58,7 @@ function VerdictBadge({ verdict }) {
     very_malicious: { label: "Very Malicious", cls: "text-[#71394B] bg-[#71394B]/10 border-[#71394B]/25" },
   };
   const normalized = String(verdict || "").trim().toLowerCase().replace(/[ -]+/g, "_");
-  const v = map[normalized] || { label: "Unknown", cls: "text-[#6F7971] bg-[#6F7971]/10 border-[#6F7971]/25" };
+  const v = map[normalized] || { label: "Unknown", cls: "text-[#78665E] bg-[#78665E]/10 border-[#78665E]/25" };
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${v.cls}`}>
       <span className="w-1.5 h-1.5 rounded-full bg-current" />
@@ -70,10 +70,10 @@ function VerdictBadge({ verdict }) {
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-[#E8E2D8] bg-[#FFFEFB] px-3 py-2 text-[12px] shadow-lg">
-      {label && <p className="text-[#6F7971] mb-1">{label}</p>}
+    <div className="rounded-lg border border-[#EEDFD6] bg-[#FFFEFC] px-3 py-2 text-[12px] shadow-lg">
+      {label && <p className="text-[#78665E] mb-1">{label}</p>}
       {payload.map((p, i) => (
-        <p key={i} className="text-[#252D29] font-mono">
+        <p key={i} className="text-[#30231D] font-mono">
           {p.name}: <span className="font-semibold">{p.value}</span>
         </p>
       ))}
@@ -90,9 +90,9 @@ export default function Dashboard() {
 
   if (!summary) {
     return (
-      <div className="min-h-screen bg-[#F7F4ED] flex items-center justify-center">
-        <div className="flex items-center gap-3 text-[#6F7971] text-[14px]">
-          <Activity className="w-4 h-4 animate-pulse text-[#C7653D]" />
+      <div className="min-h-screen bg-[#FFF8F3] flex items-center justify-center">
+        <div className="flex items-center gap-3 text-[#78665E] text-[14px]">
+          <Activity className="w-4 h-4 animate-pulse text-[#D97757]" />
           Loading dashboard…
         </div>
       </div>
@@ -110,11 +110,11 @@ export default function Dashboard() {
   const recentScans = Array.isArray(summary.recent_scans) ? summary.recent_scans : [];
 
   return (
-    <div className="min-h-screen bg-[#F7F4ED] relative">
+    <div className="min-h-screen bg-[#FFF8F3] relative">
       <div
         className="pointer-events-none fixed inset-0 opacity-[0.05]"
         style={{
-          backgroundImage: "linear-gradient(#C7653D 1px, transparent 1px), linear-gradient(90deg, #C7653D 1px, transparent 1px)",
+          backgroundImage: "linear-gradient(#D97757 1px, transparent 1px), linear-gradient(90deg, #D97757 1px, transparent 1px)",
           backgroundSize: "44px 44px",
         }}
       />
@@ -124,14 +124,14 @@ export default function Dashboard() {
         <div className="flex items-center gap-3 mb-1">
           <div className="relative w-9 h-9 flex items-center justify-center">
             <span className="absolute inset-0 rounded-full border border-orange/30" style={{ animation: "radarPulse 2.4s ease-out infinite" }} />
-            <span className="absolute inset-0 rounded-full" style={{ background: "conic-gradient(from 0deg, #C7653D55, transparent 70%)", animation: "spin 3s linear infinite" }} />
-            <div className="relative w-8 h-8 rounded-full bg-[#FFFEFB] border border-[#E8E2D8] flex items-center justify-center">
-              <LayoutDashboard className="w-4 h-4 text-[#C7653D]" />
+            <span className="absolute inset-0 rounded-full" style={{ background: "conic-gradient(from 0deg, #D9775755, transparent 70%)", animation: "spin 3s linear infinite" }} />
+            <div className="relative w-8 h-8 rounded-full bg-[#FFFEFC] border border-[#EEDFD6] flex items-center justify-center">
+              <LayoutDashboard className="w-4 h-4 text-[#D97757]" />
             </div>
           </div>
-          <h1 className="font-semibold text-2xl text-[#252D29] tracking-tight">Team Dashboard</h1>
+          <h1 className="font-semibold text-2xl text-[#30231D] tracking-tight">Team Dashboard</h1>
         </div>
-        <p className="text-[#6F7971] text-[14px] mb-8 ml-12">Monitor phishing threats detected across your organization.</p>
+        <p className="text-[#78665E] text-[14px] mb-8 ml-12">Monitor phishing threats detected across your organization.</p>
 
         <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
           <Stat label="Total scans" value={summary.total_scans ?? 0} icon={Activity} delay={0} />
@@ -143,7 +143,7 @@ export default function Dashboard() {
 
         <div className="mb-8 grid min-w-0 grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
           <Card className="min-w-0 p-4 sm:p-6" delay={320}>
-            <p className="text-[13px] font-semibold text-[#6F7971] mb-4 tracking-wide uppercase">Verdict breakdown</p>
+            <p className="text-[13px] font-semibold text-[#78665E] mb-4 tracking-wide uppercase">Verdict breakdown</p>
             <ResponsiveContainer width="100%" height={220}>
               <PieChart>
                 <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={3} stroke="none">
@@ -155,32 +155,32 @@ export default function Dashboard() {
           </Card>
 
           <Card className="min-w-0 p-4 sm:p-6" delay={400}>
-            <p className="text-[13px] font-semibold text-[#6F7971] mb-4 tracking-wide uppercase">Scans by channel</p>
+            <p className="text-[13px] font-semibold text-[#78665E] mb-4 tracking-wide uppercase">Scans by channel</p>
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={typeData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E8E2D8" vertical={false} />
-                <XAxis dataKey="type" tick={{ fontSize: 12, fill: "#6F7971" }} axisLine={{ stroke: "#E8E2D8" }} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: "#6F7971" }} allowDecimals={false} axisLine={{ stroke: "#E8E2D8" }} tickLine={false} />
-                <Tooltip content={<CustomTooltip />} cursor={{ fill: "#C7653D10" }} />
-                <Bar dataKey="count" fill="#C7653D" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEDFD6" vertical={false} />
+                <XAxis dataKey="type" tick={{ fontSize: 12, fill: "#78665E" }} axisLine={{ stroke: "#EEDFD6" }} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: "#78665E" }} allowDecimals={false} axisLine={{ stroke: "#EEDFD6" }} tickLine={false} />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: "#D9775710" }} />
+                <Bar dataKey="count" fill="#D97757" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </Card>
         </div>
 
         <Card className="min-w-0 p-4 sm:p-6" delay={480}>
-          <p className="text-[13px] font-semibold text-[#6F7971] mb-4 tracking-wide uppercase">Recent scans</p>
+          <p className="text-[13px] font-semibold text-[#78665E] mb-4 tracking-wide uppercase">Recent scans</p>
           <div>
-            {recentScans.length === 0 && <p className="text-[13.5px] text-[#6F7971]">No scans yet.</p>}
+            {recentScans.length === 0 && <p className="text-[13.5px] text-[#78665E]">No scans yet.</p>}
             {recentScans.map((s, i) => (
               <div
                 key={s.id || `${s.scan_type || "scan"}-${s.created_at || i}`}
-                className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E8E2D8] last:border-0 hover:bg-[#C7653D]/[0.03] transition-colors duration-200 rounded-lg px-2 -mx-2 animate-[fadeInUp_.5s_ease_both]"
+                className="flex items-center justify-between gap-3 py-2.5 border-b border-[#EEDFD6] last:border-0 hover:bg-[#D97757]/[0.03] transition-colors duration-200 rounded-lg px-2 -mx-2 animate-[fadeInUp_.5s_ease_both]"
                 style={{ animationDelay: `${560 + i * 40}ms` }}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-mono text-[#252D29]/90 truncate">{s.input_value || "Scan record"}</p>
-                  <p className="text-[11.5px] text-[#6F7971]">
+                  <p className="text-[13.5px] font-mono text-[#30231D]/90 truncate">{s.input_value || "Scan record"}</p>
+                  <p className="text-[11.5px] text-[#78665E]">
                     {String(s.scan_type || "scan").toUpperCase()} · {s.created_at ? new Date(s.created_at).toLocaleString() : "Date unavailable"}
                   </p>
                 </div>
