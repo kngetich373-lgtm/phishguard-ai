@@ -4,6 +4,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+import AuthCallback from "./pages/AuthCallback";
 import Register from "./pages/Register";
 import UrlScanner from "./pages/UrlScanner";
 import SmsAnalyzer from "./pages/SmsAnalyzer";
@@ -32,6 +33,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/register" element={<Register />} />
       <Route path="/accept-team-invite" element={<AcceptTeamInvite />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
