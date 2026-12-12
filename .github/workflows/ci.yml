@@ -33,6 +33,7 @@ jobs:
       DATABASE_URL: sqlite+aiosqlite:///./ci-test.db
       FRONTEND_URL: http://localhost:5173
       CORS_ORIGINS: http://localhost:5173
+      EMAIL_VERIFICATION_REQUIRED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -69,6 +70,9 @@ jobs:
           DEBUG=false
           LOG_LEVEL=INFO
           SECRET_KEY=ci-production-validation-secret-0123456789abcdef0123456789abcdef
+          EMAIL_VERIFICATION_REQUIRED=true
+          SMTP_HOST=smtp.example.test
+          SMTP_FROM_EMAIL=noreply@example.test
           DATABASE_URL=postgresql+asyncpg://phishguard:ci-password@postgres:5432/phishguard
           POSTGRES_DB=phishguard
           POSTGRES_USER=phishguard

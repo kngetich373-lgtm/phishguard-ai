@@ -12,7 +12,7 @@ from app.config import Settings
 
 class SettingsTests(unittest.TestCase):
     def settings(self, **overrides):
-        values = {"secret_key": secrets.token_hex(32)}
+        values = {"secret_key": secrets.token_hex(32), "email_verification_required": False}
         values.update(overrides)
         with patch.dict(os.environ, {}, clear=True):
             return Settings(_env_file=None, **values)
@@ -32,6 +32,9 @@ class SettingsTests(unittest.TestCase):
             frontend_url="https://app.example.com",
             cors_origins="https://app.example.com",
             forwarded_allow_ips="172.30.0.10",
+            email_verification_required=True,
+            smtp_host="smtp.example.test",
+            smtp_from_email="noreply@example.test",
         )
 
         self.assertEqual(settings.environment, "production")
@@ -44,6 +47,9 @@ class SettingsTests(unittest.TestCase):
                 environment="production",
                 frontend_url="https://app.example.com",
                 cors_origins="https://app.example.com",
+                email_verification_required=True,
+                smtp_host="smtp.example.test",
+                smtp_from_email="noreply@example.test",
             )
 
         with self.assertRaisesRegex(ValidationError, "explicit non-local origins"):
@@ -51,6 +57,9 @@ class SettingsTests(unittest.TestCase):
                 environment="production",
                 database_url="postgresql+asyncpg://user:pass@db.example.com:5432/phishguard",
                 redis_url="redis://:test-password@cache.example.com:6379/0",
+                email_verification_required=True,
+                smtp_host="smtp.example.test",
+                smtp_from_email="noreply@example.test",
             )
 
     def test_trusted_proxy_allowlist_requires_explicit_ip_addresses(self):
@@ -94,6 +103,7 @@ class SettingsTests(unittest.TestCase):
             env_file.write_text(
                 "SECRET_KEY=" + secrets.token_hex(32) + "\n"
                 "APP_ENV=test\n"
+                "EMAIL_VERIFICATION_REQUIRED=false\n"
                 "PORT=8123\n",
                 encoding="utf-8",
             )

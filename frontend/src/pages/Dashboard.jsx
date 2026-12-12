@@ -135,7 +135,7 @@ export default function Dashboard() {
   const recentScans = Array.isArray(summary.recent_scans) ? summary.recent_scans : [];
 
   return (
-    <div className="min-h-screen bg-[#F7F4ED] relative">
+    <div className="pg-team-dashboard min-h-screen bg-[#F7F4ED] relative">
       <div
         className="pointer-events-none fixed inset-0 opacity-[0.05]"
         style={{
