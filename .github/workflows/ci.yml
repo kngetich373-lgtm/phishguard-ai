@@ -33,9 +33,7 @@ jobs:
       DATABASE_URL: sqlite+aiosqlite:///./ci-test.db
       FRONTEND_URL: http://localhost:5173
       CORS_ORIGINS: http://localhost:5173
-      # Non-deliverable values satisfy required-email-verification settings in CI.
-      SMTP_HOST: smtp.example.test
-      SMTP_FROM_EMAIL: noreply@example.test
+      EMAIL_VERIFICATION_REQUIRED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
