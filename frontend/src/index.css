@@ -144,3 +144,41 @@ img, svg, video, canvas { max-width: 100%; }
 @keyframes pg-auth-float { 0%,100% { transform:translateY(0) rotate(-3deg); } 50% { transform:translateY(-12px) rotate(2deg); } }
 @keyframes pg-auth-orbit { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pg-auth-orb,.pg-auth-orbit,.pg-auth-shield,.pg-auth-form-enter { animation:none !important; } }
+
+
+/* Team threat dashboard: layered surfaces, calm motion and clear data hierarchy. */
+.pg-team-dashboard { isolation: isolate; }
+.pg-team-dashboard > .relative.mx-auto { animation: pg-dashboard-enter .7s cubic-bezier(.2,.75,.25,1) both; }
+.pg-team-dashboard .rounded-2xl.border.border-\\[\\#E8E2D8\\] {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(37,45,41,.025), 0 1px 0 rgba(255,255,255,.8) inset;
+  transition: transform .32s cubic-bezier(.2,.75,.25,1), box-shadow .32s ease, border-color .32s ease;
+}
+.pg-team-dashboard .rounded-2xl.border.border-\\[\\#E8E2D8\\]:hover {
+  transform: translateY(-4px);
+  border-color: rgba(199,101,61,.34);
+  box-shadow: 0 18px 38px rgba(37,45,41,.075), 0 1px 0 rgba(255,255,255,.9) inset;
+}
+.pg-team-dashboard .group .absolute.-right-4 {
+  transition: transform .5s ease, opacity .5s ease;
+}
+.pg-team-dashboard .group:hover .absolute.-right-4 { transform: scale(1.45); opacity: .9; }
+.pg-team-dashboard h1 { animation: pg-dashboard-title .65s cubic-bezier(.2,.75,.25,1) both; }
+.pg-team-dashboard .recharts-wrapper { animation: pg-dashboard-chart .8s ease both; }
+.pg-team-dashboard .recharts-sector,
+.pg-team-dashboard .recharts-rectangle { transition: opacity .2s ease, filter .2s ease; }
+.pg-team-dashboard .recharts-sector:hover,
+.pg-team-dashboard .recharts-rectangle:hover { filter: brightness(1.08) drop-shadow(0 5px 7px rgba(37,45,41,.12)); }
+.pg-team-dashboard [class*="animate-\\[fadeInUp"] { will-change: transform, opacity; }
+.pg-team-dashboard .font-mono.truncate { transition: color .2s ease; }
+.pg-team-dashboard .rounded-lg.px-2:hover .font-mono.truncate { color: var(--pg-forest); }
+@keyframes pg-dashboard-enter { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pg-dashboard-title { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes pg-dashboard-chart { from { opacity: 0; transform: scale(.975); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .pg-team-dashboard > .relative.mx-auto,
+  .pg-team-dashboard h1,
+  .pg-team-dashboard .recharts-wrapper { animation: none !important; }
+  .pg-team-dashboard .rounded-2xl.border.border-\\[\\#E8E2D8\\] { transition: none !important; }
+}
