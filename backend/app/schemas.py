@@ -1,5 +1,6 @@
 """Pydantic request/response schemas."""
 from datetime import datetime
+import re
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Literal
 
@@ -24,6 +25,10 @@ class TeamInviteRequest(BaseModel):
     full_name: str = Field(default="", max_length=120)
 
 
+class TeamOwnershipTransferRequest(BaseModel):
+    new_owner_id: str = Field(min_length=1, max_length=64)
+
+
 class TeamRoleUpdate(BaseModel):
     role: Literal["admin", "analyst", "viewer"]
 
@@ -43,7 +48,17 @@ class TeamInviteAcceptRequest(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=256)
-    mfa_code: str | None = Field(default=None, pattern=r"^\d{6}$")
+    mfa_code: str | None = Field(default=None, min_length=6, max_length=16)
+
+    @field_validator("mfa_code")
+    @classmethod
+    def validate_mfa_code(cls, value: str | None) -> str | None:
+        if value is not None and not (
+            re.fullmatch(r"\d{6}", value)
+            or re.fullmatch(r"[A-Fa-f0-9]{16}", value)
+        ):
+            raise ValueError("MFA code must be a six-digit TOTP or a 16-character recovery code")
+        return value
 
     @field_validator("password")
     @classmethod
@@ -61,6 +76,7 @@ class UserOut(BaseModel):
     team_id: str | None
     team_role: str | None = None
     is_email_verified: bool = True
+    mfa_enabled: bool = False
 
     class Config:
         from_attributes = True
@@ -113,6 +129,11 @@ class MessageResponse(BaseModel):
 class MfaSetupResponse(BaseModel):
     secret: str
     otpauth_uri: str
+
+
+class MfaRecoveryCodesResponse(BaseModel):
+    message: str
+    recovery_codes: list[str]
 
 
 class MfaCodeRequest(BaseModel):

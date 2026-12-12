@@ -63,10 +63,11 @@ export default client;
 
 // ---- Auth ----
 export const registerUser = (payload) => client.post("/auth/register", payload);
-export const loginUser = (email, password) => {
+export const loginUser = (email, password, mfaCode) => {
   const form = new URLSearchParams();
   form.append("username", email);
   form.append("password", password);
+  if (mfaCode) form.append("mfa_code", mfaCode);
   return client.post("/auth/login", form, {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
   });
@@ -99,6 +100,7 @@ export const inviteMember = (payload) => client.post("/team/invite", payload);
 export const acceptTeamInvite = (payload) => client.post("/team/invite/accept", payload);
 export const removeTeamMember = (memberId) => client.delete(`/team/members/${memberId}`);
 export const updateTeamMemberRole = (memberId, role) => client.patch(`/team/members/${memberId}/role`, { role });
+export const transferTeamOwnership = (newOwnerId) => client.post("/team/transfer-ownership", { new_owner_id: newOwnerId });
 
 export const confirmEmailVerification = (token) => client.post("/auth/email-verification/confirm", { token });
 export const requestPasswordReset = (email) => client.post("/auth/password-reset/request", { email });
@@ -108,3 +110,8 @@ export const confirmPasswordReset = (token, new_password) => client.post("/auth/
 export const exportPersonalData = () => client.get("/privacy/export", { responseType: "blob" });
 export const deletePersonalScanHistory = () => client.delete("/privacy/scans");
 export const deletePersonalAccount = (payload) => client.delete("/privacy/account", { data: payload });
+
+// ---- MFA ----
+export const setupMfa = () => client.post("/auth/mfa/setup");
+export const enableMfa = (code) => client.post("/auth/mfa/enable", { code });
+export const disableMfa = (code) => client.post("/auth/mfa/disable", { code });

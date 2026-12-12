@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import get_current_user, has_team_admin_role
 from app.database import get_db
 from app.models import User, Team, RefreshToken
-from app.schemas import TeamOut, TeamInviteRequest, TeamInviteAcceptRequest, TeamRoleUpdate, MessageResponse, Token, UserOut
+from app.schemas import TeamOut, TeamInviteRequest, TeamInviteAcceptRequest, TeamRoleUpdate, TeamOwnershipTransferRequest, MessageResponse, Token, UserOut
 from app.auth import hash_password
 from app.config import get_settings
 from app.services.email_delivery import deliver_account_email
@@ -165,3 +165,69 @@ async def update_member_role(
     )
     await db.commit()
     return MessageResponse(message="Team role updated; the member must sign in again")
+
+
+@router.post("/transfer-ownership", response_model=MessageResponse)
+async def transfer_team_ownership(
+    payload: TeamOwnershipTransferRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Transfer ownership to a verified team member and demote the former owner to admin."""
+    if not current_user.team_id or current_user.team_role != "owner":
+        raise HTTPException(status_code=403, detail="Only the team owner can transfer ownership")
+    if payload.new_owner_id == current_user.id:
+        raise HTTPException(status_code=400, detail="Choose another team member")
+
+    target_result = await db.execute(
+        select(User).where(
+            User.id == payload.new_owner_id,
+            User.team_id == current_user.team_id,
+            User.is_email_verified.is_(True),
+            User.team_role != "owner",
+        )
+    )
+    target = target_result.scalar_one_or_none()
+    if target is None:
+        raise HTTPException(status_code=404, detail="Verified team member not found")
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    owner_update = await db.execute(
+        update(User)
+        .where(User.id == current_user.id, User.team_id == current_user.team_id, User.team_role == "owner")
+        .values(
+            team_role="admin",
+            is_admin=True,
+            token_version=User.token_version + 1,
+        )
+    )
+    target_update = await db.execute(
+        update(User)
+        .where(
+            User.id == target.id,
+            User.team_id == current_user.team_id,
+            User.team_role != "owner",
+            User.is_email_verified.is_(True),
+        )
+        .values(
+            team_role="owner",
+            is_admin=True,
+            token_version=User.token_version + 1,
+        )
+    )
+    if owner_update.rowcount != 1 or target_update.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Team ownership changed concurrently; reload and retry")
+
+    await db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.owner_id.in_([current_user.id, target.id]),
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    await db.commit()
+    return MessageResponse(
+        message="Team ownership transferred. Both accounts must sign in again."
+    )
