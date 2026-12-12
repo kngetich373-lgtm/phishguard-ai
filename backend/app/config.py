@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = Field(default=30, ge=1, le=180)
     password_reset_expire_minutes: int = Field(default=30, ge=1, le=1440)
     email_verification_expire_hours: int = Field(default=24, ge=1, le=168)
-    email_verification_required: bool = False
+    email_verification_required: bool = True
     metrics_enabled: bool = Field(default=False, validation_alias="METRICS_ENABLED")
     metrics_token: str = Field(default="", repr=False, validation_alias="METRICS_TOKEN")
     data_retention_days: int = Field(default=0, ge=0, le=3650, validation_alias="DATA_RETENTION_DAYS")
@@ -142,6 +142,8 @@ class Settings(BaseSettings):
             raise ValueError("METRICS_TOKEN must be at least 32 characters when METRICS_ENABLED is true")
         if bool(self.smtp_username) != bool(self.smtp_password):
             raise ValueError("Set both SMTP_USERNAME and SMTP_PASSWORD, or leave both empty")
+        if self.environment in {"production", "prod"} and not self.email_verification_required:
+            raise ValueError("Production requires EMAIL_VERIFICATION_REQUIRED=true")
         if self.email_verification_required and not (
             self.smtp_host and self.smtp_from_email
         ):
