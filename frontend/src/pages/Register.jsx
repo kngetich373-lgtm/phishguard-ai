@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ShieldCheck, User, Mail, Lock, Users, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { User, Mail, Lock, Users, Eye, EyeOff, Loader2, AlertCircle, ShieldCheck } from "lucide-react";
 import { registerUser } from "../api/client";
 import SocialAuthButtons from "../components/SocialAuthButtons";
+import AuthLayout from "../components/AuthLayout";
 import { useAuth } from "../context/AuthContext";
 
 export default function Register() {
@@ -13,194 +14,48 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const update = (key) => (event) => { setForm((current) => ({ ...current, [key]: event.target.value })); setError(""); };
 
-  const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setError("");
+    setVerificationMessage("");
     setLoading(true);
     try {
-      const res = await registerUser(form);
-      if (res.data.user?.is_email_verified === false) {
+      const response = await registerUser(form);
+      if (response.data.user?.is_email_verified === false) {
         setVerificationMessage("We sent a verification link to " + form.email + ". Open that link to activate your account before signing in.");
         return;
       }
-      login(res.data.access_token, res.data.user, res.data.refresh_token);
+      login(response.data.access_token, response.data.user, response.data.refresh_token);
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.detail || "Registration failed.");
+      setError(err.response?.data?.detail || "Registration failed. Please review your details and try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const fieldClass =
-    "peer w-full bg-white/[0.04] border border-white/10 rounded-xl pl-10 pr-3 pt-5 pb-2 text-[14px] text-white placeholder-transparent " +
-    "focus:outline-none focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/10 transition-colors";
-  const labelClass =
-    "absolute left-10 top-4 text-white/40 text-[14px] transition-all pointer-events-none " +
-    "peer-placeholder-shown:top-4 peer-placeholder-shown:text-[14px] " +
-    "peer-focus:top-2 peer-focus:text-[11px] peer-focus:text-emerald-400 " +
-    "peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:text-[11px]";
-  const iconClass =
-    "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 group-focus-within:text-emerald-400 transition-colors";
-
+  const field = "w-full rounded-xl border border-[#E5E0D6] bg-white px-4 py-3 text-sm text-[#252D29] outline-none transition duration-200 placeholder:text-[#A5A49D] hover:border-[#C9CFC5] focus:border-[#557D69] focus:ring-4 focus:ring-[#21483B]/[.09]";
   return (
-    <div className="min-h-screen relative flex items-center justify-center bg-black px-4 py-12 overflow-hidden">
-      {/* ambient glow */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 60% 50% at 50% 0%, rgba(16,185,129,0.16), transparent 60%)",
-        }}
-      />
-      {/* faint dot grid */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.15]"
-        style={{
-          backgroundImage: "radial-gradient(rgba(16,185,129,0.5) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-        }}
-      />
-
-      <div className="relative w-full max-w-sm">
-        <div className="flex items-center justify-center gap-2 mb-6 font-mono text-[11px] tracking-widest text-emerald-400/80 uppercase">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          </span>
-          New identity registration
-        </div>
-
-        <div className="relative rounded-2xl border border-emerald-500/20 bg-white/[0.02] backdrop-blur-xl shadow-[0_0_60px_-15px_rgba(16,185,129,0.35)] p-8 sm:p-10">
-          <span className="absolute -top-px -left-px w-5 h-5 border-t-2 border-l-2 border-emerald-400/60 rounded-tl-xl" />
-          <span className="absolute -top-px -right-px w-5 h-5 border-t-2 border-r-2 border-emerald-400/60 rounded-tr-xl" />
-          <span className="absolute -bottom-px -left-px w-5 h-5 border-b-2 border-l-2 border-emerald-400/60 rounded-bl-xl" />
-          <span className="absolute -bottom-px -right-px w-5 h-5 border-b-2 border-r-2 border-emerald-400/60 rounded-br-xl" />
-
-          <div className="flex flex-col items-center text-center mb-8">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/30 flex items-center justify-center mb-4">
-              <ShieldCheck className="w-6 h-6 text-emerald-400" strokeWidth={2} />
-            </div>
-            <h1 className="font-display text-2xl font-semibold text-white">Create your account</h1>
-            <p className="text-white/40 text-[13.5px] mt-1.5">
-              Start scanning URLs, texts, and email in minutes.
-            </p>
-          </div>
-
-          <SocialAuthButtons />
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* full name */}
-            <div className="group relative">
-              <User className={iconClass} />
-              <input
-                id="full_name"
-                required
-                value={form.full_name}
-                onChange={update("full_name")}
-                placeholder=" "
-                className={fieldClass}
-              />
-              <label htmlFor="full_name" className={labelClass}>Full name</label>
-            </div>
-
-            {/* email */}
-            <div className="group relative">
-              <Mail className={iconClass} />
-              <input
-                id="email"
-                type="email"
-                required
-                value={form.email}
-                onChange={update("email")}
-                placeholder=" "
-                className={fieldClass}
-              />
-              <label htmlFor="email" className={labelClass}>Email address</label>
-            </div>
-
-            {/* password */}
-            <div className="group relative">
-              <Lock className={iconClass} />
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                required
-                minLength={12}
-                value={form.password}
-                onChange={update("password")}
-                placeholder=" "
-                className={fieldClass.replace("pr-3", "pr-10")}
-              />
-              <label htmlFor="password" className={labelClass}>Password</label>
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                tabIndex={-1}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/70 transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-              <p className="mt-1.5 ml-1 text-[11.5px] text-white/30">At least 12 characters</p>
-            </div>
-
-            {/* team name */}
-            <div className="group relative">
-              <Users className={iconClass} />
-              <input
-                id="team_name"
-                value={form.team_name}
-                onChange={update("team_name")}
-                placeholder=" "
-                className={fieldClass}
-              />
-              <label htmlFor="team_name" className={labelClass}>Team name</label>
-              <p className="mt-1.5 ml-1 text-[11.5px] text-white/30">Optional — creates a business workspace</p>
-            </div>
-
-            {verificationMessage && (
-              <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5">
-                <Mail className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <p className="text-emerald-300 text-[13px] leading-snug">{verificationMessage}</p>
-              </div>
-            )}
-
-            {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2.5">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                <p className="text-red-400 text-[13px] leading-snug">{error}</p>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500 text-black font-semibold text-[14px] py-3
-                         shadow-[0_0_30px_-8px_rgba(16,185,129,0.6)] transition-all
-                         hover:bg-emerald-400 hover:shadow-[0_0_36px_-6px_rgba(16,185,129,0.75)]
-                         disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-500"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Creating account…
-                </>
-              ) : (
-                "Create account"
-              )}
-            </button>
-          </form>
-
-          <p className="text-[13px] text-white/40 mt-7 text-center">
-            Already have an account?{" "}
-            <Link to="/login" className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
-              Log in
-            </Link>
-          </p>
-        </div>
+    <AuthLayout mode="register">
+      <div className="mb-6">
+        <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF0E9] text-[#21483B]"><ShieldCheck className="h-5 w-5" /></div>
+        <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#C7653D]">Get protected</p>
+        <h2 className="mt-1 font-display text-3xl font-semibold tracking-tight text-[#252D29]">Create your account</h2>
+        <p className="mt-2 text-sm leading-6 text-[#777B73]">Set up your security workspace in just a few steps.</p>
       </div>
-    </div>
+      <SocialAuthButtons />
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div><label htmlFor="register-name" className="mb-1.5 block text-xs font-semibold text-[#454D46]">Full name</label><div className="relative"><User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#92978F]" /><input id="register-name" type="text" autoComplete="name" required maxLength={120} value={form.full_name} onChange={update("full_name")} placeholder="Your full name" className={field + " pl-10"} /></div></div>
+        <div><label htmlFor="register-email" className="mb-1.5 block text-xs font-semibold text-[#454D46]">Email address</label><div className="relative"><Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#92978F]" /><input id="register-email" type="email" autoComplete="email" required value={form.email} onChange={update("email")} placeholder="you@example.com" className={field + " pl-10"} /></div></div>
+        <div><label htmlFor="register-password" className="mb-1.5 block text-xs font-semibold text-[#454D46]">Password</label><div className="relative"><Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#92978F]" /><input id="register-password" type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={12} value={form.password} onChange={update("password")} placeholder="Create a strong password" className={field + " pl-10 pr-11"} /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#92978F] transition hover:text-[#21483B]">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div><p className="mt-1.5 text-[10px] text-[#92978F]">Use at least 12 characters.</p></div>
+        <div><label htmlFor="register-team" className="mb-1.5 block text-xs font-semibold text-[#454D46]">Team name <span className="font-normal text-[#92978F]">(optional)</span></label><div className="relative"><Users className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#92978F]" /><input id="register-team" type="text" maxLength={120} value={form.team_name} onChange={update("team_name")} placeholder="Your organisation or team" className={field + " pl-10"} /></div></div>
+        {verificationMessage && <div role="status" className="flex items-start gap-2.5 rounded-xl border border-[#287A58]/20 bg-[#EAF3EC] px-3.5 py-3"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#287A58]" /><p className="text-xs leading-5 text-[#285B43]">{verificationMessage}</p></div>}
+        {error && <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-[#B64A3F]/20 bg-[#FBEFEC] px-3.5 py-3"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B64A3F]" /><p className="text-xs leading-5 text-[#923B33]">{error}</p></div>}
+        <button type="submit" disabled={loading} className="pg-auth-submit group flex w-full items-center justify-center gap-2 rounded-xl bg-[#21483B] px-4 py-3.5 text-sm font-semibold text-white shadow-[0_9px_22px_rgba(33,72,59,.17)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#17372E] hover:shadow-[0_14px_28px_rgba(33,72,59,.23)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C7653D] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating account…</> : <>Create secure account <ShieldCheck className="h-4 w-4 transition-transform group-hover:scale-110" /></>}</button>
+      </form>
+      <p className="mt-5 text-center text-xs text-[#85877F]">By creating an account, you agree to use PhishGuard responsibly.</p>
+    </AuthLayout>
   );
 }
