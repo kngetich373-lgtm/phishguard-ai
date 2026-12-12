@@ -12,7 +12,12 @@ from app.config import Settings
 
 class SettingsTests(unittest.TestCase):
     def settings(self, **overrides):
-        values = {"secret_key": secrets.token_hex(32)}
+        values = {
+            "secret_key": secrets.token_hex(32),
+            # Tests use a placeholder SMTP endpoint; no messages are sent.
+            "smtp_host": "smtp.example.test",
+            "smtp_from_email": "noreply@example.test",
+        }
         values.update(overrides)
         with patch.dict(os.environ, {}, clear=True):
             return Settings(_env_file=None, **values)
