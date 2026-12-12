@@ -3,6 +3,7 @@ import { Mail, Loader2, AlertTriangle, Info } from "lucide-react";
 import { scanEmail } from "../api/client";
 import { Card, Button, VerdictBadge } from "../components/ui";
 import RiskGauge from "../components/RiskGauge";
+import RecommendedResponse from "../components/RecommendedResponse";
 
 export default function EmailScanner() {
   const [form, setForm] = useState({ sender: "", subject: "", body: "" });
@@ -74,6 +75,7 @@ export default function EmailScanner() {
       )}
 
       {result && (
+        <>
         <Card className="mt-6 p-8">
           <div className="flex flex-col md:flex-row gap-8 items-center md:items-start">
             <RiskGauge score={result.risk_score} verdict={result.verdict} />
@@ -93,6 +95,8 @@ export default function EmailScanner() {
             </div>
           </div>
         </Card>
+        <RecommendedResponse verdict={result.verdict} />
+        </>
       )}
     </div>
   );

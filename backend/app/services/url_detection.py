@@ -480,11 +480,26 @@ def _collect_risk_factors(raw_url: str, check_live_signals: bool = True) -> list
     ext = tldextract.extract(url)
     registered_domain = f"{ext.domain}.{ext.suffix}" if ext.suffix else ext.domain
 
-    # Verified official registrable domains should not be penalized by generic
-    # lexical/age heuristics or the bundled model. Brand lookalikes do not match
-    # this exact registrable-domain check. Threat-intelligence hits can still be
-    # layered in later when backed by a confirmed malicious indicator.
+    # Exact official-domain matches are exempt from generic lexical and age
+    # heuristics, but never bypass redirect inspection. Legitimate domains can
+    # expose open redirects, compromised paths or externally controlled landing
+    # pages; a redirect to another registrable domain must remain visible.
     if is_trusted_official_domain(url):
+        if check_live_signals:
+            landing_domain = final_redirect_domain(url)
+            if landing_domain and landing_domain != registered_domain:
+                return [RiskFactor(
+                    35,
+                    f'Official domain "{registered_domain}" redirects to a different '
+                    f'registrable domain ("{landing_domain}"); verify the final destination '
+                    "before trusting this link"
+                )]
+            if landing_domain is None:
+                return [RiskFactor(
+                    0,
+                    "The URL matches an official-domain allowlist, but live redirect "
+                    "inspection was unavailable; the final destination is unverified"
+                )]
         return []
 
     # 1. IP address as host

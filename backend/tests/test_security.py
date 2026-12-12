@@ -881,6 +881,42 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(len(first.messages), 1)
         self.assertEqual(second.messages, [])
 
+    def test_sms_scan_dispatches_blocking_detection_to_worker_pool(self):
+        with patch(
+            "app.routers.sms_analyzer.run_in_threadpool",
+            new_callable=AsyncMock,
+            return_value=(0.0, ["No known smishing indicators detected"]),
+        ) as scorer:
+            response = self.client.post(
+                "/api/scan/sms",
+                json={"message": "A routine delivery update"},
+            )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        scorer.assert_awaited_once()
+        self.assertEqual(
+            scorer.await_args.args[1:],
+            ("A routine delivery update", None),
+        )
+
+    def test_email_scan_dispatches_blocking_detection_to_worker_pool(self):
+        with patch(
+            "app.routers.email_scanner.run_in_threadpool",
+            new_callable=AsyncMock,
+            return_value=(0.0, ["No known phishing indicators detected"]),
+        ) as scorer:
+            response = self.client.post(
+                "/api/scan/email",
+                json={"subject": "Meeting notes", "body": "The meeting is at 10."},
+            )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        scorer.assert_awaited_once()
+        self.assertEqual(
+            scorer.await_args.args[1:],
+            ("Meeting notes", "The meeting is at 10.", None),
+        )
+
     def test_rate_limit_blocks_after_window_quota(self):
         limiter = SimpleRateLimitMiddleware(FastAPI())
         limiter.requests["127.0.0.1"] = [time.monotonic()] * 60
@@ -1088,6 +1124,10 @@ class SecurityTests(unittest.TestCase):
                 "app.routers.url_scanner.manager.broadcast",
                 new_callable=AsyncMock,
             ) as broadcast,
+            patch(
+                "app.services.url_detection.final_redirect_domain",
+                side_effect=lambda value: value.split("//", 1)[-1].split("/", 1)[0],
+            ),
         ):
             for url in urls:
                 with self.subTest(url=url):

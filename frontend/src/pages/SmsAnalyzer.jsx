@@ -3,6 +3,7 @@ import { MessageSquareWarning, Loader2, AlertTriangle } from "lucide-react";
 import { scanSms } from "../api/client";
 import { Card, Button, VerdictBadge } from "../components/ui";
 import RiskGauge from "../components/RiskGauge";
+import RecommendedResponse from "../components/RecommendedResponse";
 
 export default function SmsAnalyzer() {
   const [message, setMessage] = useState("");
@@ -65,6 +66,7 @@ export default function SmsAnalyzer() {
       )}
 
       {result && (
+        <>
         <Card className="mt-6 p-8">
           <div className="flex flex-col md:flex-row gap-8 items-center md:items-start">
             <RiskGauge score={result.risk_score} verdict={result.verdict} />
@@ -85,6 +87,8 @@ export default function SmsAnalyzer() {
             </div>
           </div>
         </Card>
+        <RecommendedResponse verdict={result.verdict} />
+        </>
       )}
     </div>
   );

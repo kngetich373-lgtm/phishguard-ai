@@ -2,6 +2,7 @@ import json
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
 from app.models import Scan, Alert, ScanType, Verdict
@@ -29,7 +30,12 @@ async def scan_sms(
     current_user: User | None = Depends(get_scan_user),
 ):
     require_scan_permission(current_user)
-    score, reasons = score_sms(payload.message, payload.sender)
+    # SMS scoring can inspect embedded URLs and perform DNS/WHOIS/redirect
+    # checks. Keep this blocking work out of the event loop so one slow
+    # reputation lookup cannot stall unrelated API requests or WebSockets.
+    score, reasons = await run_in_threadpool(
+        score_sms, payload.message, payload.sender
+    )
     verdict = classify(score)
 
     scan = Scan(

@@ -31,9 +31,9 @@ class TrustedOfficialDomainRegressionTests(unittest.TestCase):
                 self.assertEqual(report["risk_percentage"], 0.0)
                 self.assertEqual(report["verdict"], "safe")
 
-    def test_official_domains_do_not_trigger_generic_live_signal_lookups(self):
-        # The trusted-domain fast path must stay deterministic and offline;
-        # no WHOIS, DNS, certificate-transparency, or redirect lookup is needed.
+    def test_official_domains_skip_generic_lookups_but_still_check_redirects(self):
+        # Exact allowlist matches skip WHOIS, DNS, and CT age heuristics, but
+        # must still inspect the final destination to catch open redirects.
         with patch(
             "app.services.url_detection.get_domain_age_days",
             side_effect=AssertionError("trusted domain performed WHOIS"),
@@ -41,11 +41,15 @@ class TrustedOfficialDomainRegressionTests(unittest.TestCase):
             "app.services.url_detection.resolves_in_dns",
             side_effect=AssertionError("trusted domain performed DNS"),
         ), patch(
+            "app.services.url_detection.get_subdomain_first_seen_days",
+            side_effect=AssertionError("trusted domain performed CT lookup"),
+        ), patch(
             "app.services.url_detection.final_redirect_domain",
-            side_effect=AssertionError("trusted domain followed redirects"),
-        ):
+            return_value="paypal.com",
+        ) as redirect_check:
             score, _ = score_url("https://paypal.com", check_domain_age=True)
         self.assertEqual(score, 0.0)
+        redirect_check.assert_called_once_with("https://paypal.com")
 
     def test_brand_lookalikes_and_suffix_attacks_are_not_trusted(self):
         untrusted_urls = (
