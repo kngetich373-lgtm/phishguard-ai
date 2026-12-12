@@ -63,7 +63,7 @@ export default function Sidebar() {
           <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ink/40">{group.section}</p>
           <div className="space-y-1">
             {group.items.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} onClick={close} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange ${isActive ? "bg-sage-soft text-forest ring-1 ring-sage/40 shadow-sm" : "text-ink/65 hover:bg-ink/[0.04] hover:text-ink"}`}>
+              <NavLink key={to} to={to} onClick={close} className={({ isActive }) => `group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange ${isActive ? "bg-sage-soft text-forest ring-1 ring-sage/40 shadow-sm" : "text-ink/65 hover:bg-ink/[0.04] hover:text-ink"}`}>
                 <Icon className="h-[17px] w-[17px] shrink-0 transition-transform duration-200 group-hover:scale-110" strokeWidth={2} />
                 {label}
               </NavLink>
