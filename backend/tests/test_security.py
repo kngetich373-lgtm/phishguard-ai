@@ -12,6 +12,7 @@ os.environ["APP_ENV"] = "test"
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 os.environ["FRONTEND_URL"] = "http://localhost:5173"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+os.environ["EMAIL_VERIFICATION_REQUIRED"] = "false"
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
