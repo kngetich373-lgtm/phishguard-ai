@@ -9,6 +9,7 @@ import RiskIndicatorBreakdown from "../components/url-scanner/RiskIndicatorBreak
 import ScoreBreakdown from "../components/url-scanner/ScoreBreakdown";
 import ScoringGuide from "../components/url-scanner/ScoringGuide";
 import TechnicalDetails from "../components/url-scanner/TechnicalDetails";
+import RecommendedResponse from "../components/RecommendedResponse";
 
 const PHASES = [
   { label: "Resolving destination and validating DNS", at: 0 },
@@ -141,6 +142,7 @@ function ScanResultView({ result, onRescan }) {
       <ScoreBreakdown result={result} />
       <RiskIndicatorBreakdown result={result} />
       <TechnicalDetails result={result} />
+      <RecommendedResponse verdict={result.verdict} />
       <ScoringGuide />
       <p className="mt-3 px-1 text-[10px] leading-5 text-ink/40">A Safe verdict means no risk indicators were identified by the available checks. Automated verdicts are decision support, not a guarantee.</p>
     </section>

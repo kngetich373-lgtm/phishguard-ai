@@ -58,6 +58,40 @@ jobs:
       - run: pip-audit -r requirements.txt
       - run: docker build -t phishguard-backend:ci .
 
+  production-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure disposable production environment
+        run: |
+          cat > .env <<'EOF'
+          APP_ENV=production
+          DEBUG=false
+          LOG_LEVEL=INFO
+          SECRET_KEY=ci-production-validation-secret-0123456789abcdef0123456789abcdef
+          DATABASE_URL=postgresql+asyncpg://phishguard:ci-password@postgres:5432/phishguard
+          POSTGRES_DB=phishguard
+          POSTGRES_USER=phishguard
+          POSTGRES_PASSWORD=ci-password
+          REDIS_PASSWORD=ci-redis-password
+          FRONTEND_URL=https://app.example.test
+          CORS_ORIGINS=https://app.example.test
+          FORWARDED_ALLOW_IPS=172.30.0.10
+          PHISHGUARD_SUBNET=172.30.0.0/24
+          FRONTEND_PROXY_IP=172.30.0.10
+          HTTP_PORT=8080
+          EOF
+      - name: Validate production Compose configuration
+        run: docker compose -f docker-compose.production.yml config --quiet
+      - name: Start the production stack and verify readiness
+        run: |
+          docker compose -f docker-compose.production.yml up -d --build --wait
+          curl --fail --retry 12 --retry-connrefused --retry-delay 5 http://localhost:8080/api/ready
+          curl --fail http://localhost:8080/
+      - name: Stop production stack
+        if: always()
+        run: docker compose -f docker-compose.production.yml down --volumes --remove-orphans
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

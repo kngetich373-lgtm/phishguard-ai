@@ -2,6 +2,7 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
 from app.models import Scan, Alert, ScanType, Verdict
@@ -30,7 +31,12 @@ async def scan_email(
 ):
     """Score a raw subject/body/sender - paste-in mode, or fed by the Gmail sync below."""
     require_scan_permission(current_user)
-    score, reasons = score_email(payload.subject, payload.body, payload.sender)
+    # Email scoring inspects embedded URLs and can perform external
+    # reputation checks. Run it in a worker thread rather than blocking the
+    # async request loop, which also serves health checks and WebSockets.
+    score, reasons = await run_in_threadpool(
+        score_email, payload.subject, payload.body, payload.sender
+    )
     verdict = classify(score)
 
     scan = Scan(

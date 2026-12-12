@@ -1,12 +1,13 @@
 """
 SMS phishing ("smishing") detection engine.
 
-Heuristic + lexical scoring model. Flags urgency language, requests for
-sensitive data, prize/lottery bait, spoofed shortcodes, and embedded links
-(which are cross-checked against the URL detection engine for extra signal).
+Combines transparent social-engineering indicators, sender context, embedded
+URL reputation, and an optional trained text model. A score is a risk signal,
+not proof that a message is malicious.
 """
 import re
 
+from app.services.message_indicators import extract_urls
 from app.services.url_detection import score_url
 from app.ml.text_model import predict_text
 
@@ -32,8 +33,6 @@ DELIVERY_SPOOF = [
     "shipping fee", "parcel", "tracking number",
 ]
 
-URL_PATTERN = re.compile(r"(https?://\S+|www\.\S+|\b[a-z0-9-]+\.(?:com|net|org|xyz|top|info|biz|click)\S*)", re.I)
-
 
 def score_sms(message: str, sender: str | None = None, *, check_live_signals: bool = True) -> tuple[float, list[str]]:
     reasons: list[str] = []
@@ -41,7 +40,7 @@ def score_sms(message: str, sender: str | None = None, *, check_live_signals: bo
     text = message.lower()
 
     def _hit(phrases: list[str]) -> list[str]:
-        return [p for p in phrases if p in text]
+        return [phrase for phrase in phrases if phrase in text]
 
     urgency_hits = _hit(URGENCY_PHRASES)
     if urgency_hits:
@@ -63,34 +62,31 @@ def score_sms(message: str, sender: str | None = None, *, check_live_signals: bo
         score += min(15, 7 * len(delivery_hits))
         reasons.append(f"Impersonates a delivery/shipping notice: {', '.join(delivery_hits[:3])}")
 
-    # Embedded links are cross-checked with the URL engine
-    urls_found = URL_PATTERN.findall(message)
+    urls_found = extract_urls(message, limit=10)
     if urls_found:
-        worst_url_score = 0.0
-        for u in urls_found[:3]:
-            u_score, _ = score_url(u, check_domain_age=check_live_signals)
-            worst_url_score = max(worst_url_score, u_score)
+        url_results = [
+            score_url(url, check_domain_age=check_live_signals)
+            for url in urls_found
+        ]
+        worst_url_score = max((result[0] for result in url_results), default=0.0)
         if worst_url_score >= 30:
             score += 20
             reasons.append("Contains a link that itself shows phishing indicators")
         else:
             score += 5
-            reasons.append("Contains an embedded link")
+            reasons.append(f"Contains {len(urls_found)} embedded link(s); destination risk needs review")
 
-    # Sender looks like a spoofed long number / random alphanumeric shortcode
-    if sender:
-        if re.match(r"^\+?\d{11,}$", sender.strip()):
-            score += 5
-            reasons.append("Sent from an unusually long/international number")
+    if sender and re.fullmatch(r"\+?\d{11,}", sender.strip()):
+        score += 5
+        reasons.append("Sent from an unusually long/international number")
 
-    # All-caps shouting is a common low-effort smishing tell
-    letters = [c for c in message if c.isalpha()]
-    if letters and sum(1 for c in letters if c.isupper()) / len(letters) > 0.6 and len(letters) > 15:
-        score += 10
-        reasons.append("Message is written mostly in capital letters")
+    letters = [char for char in message if char.isalpha()]
+    if letters and len(letters) > 15:
+        uppercase_ratio = sum(char.isupper() for char in letters) / len(letters)
+        if uppercase_ratio > 0.6:
+            score += 10
+            reasons.append("Message is written mostly in capital letters")
 
-    # The trained text classifier complements, rather than replaces, the
-    # existing URL reputation and social-engineering rules.
     try:
         ml_result = predict_text("sms", message)
     except Exception:
@@ -105,5 +101,4 @@ def score_sms(message: str, sender: str | None = None, *, check_live_signals: bo
     score = max(0.0, min(100.0, score))
     if not reasons:
         reasons.append("No known smishing indicators detected")
-
     return score, reasons
