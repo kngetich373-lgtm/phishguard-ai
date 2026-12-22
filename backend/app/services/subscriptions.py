@@ -49,25 +49,36 @@ async def get_billing_owner(db: AsyncSession, user: User) -> User:
     return result.scalar_one_or_none() or user
 
 
-async def get_subscription_for_user(db: AsyncSession, user: User | None) -> Subscription | None:
-    if user is None:
-        return None
-    billing_owner = await get_billing_owner(db, user)
+async def _latest_active_subscription(db: AsyncSession, owner_id: str) -> Subscription | None:
     result = await db.execute(
         select(Subscription)
-        .where(Subscription.owner_id == billing_owner.id, Subscription.status == "active")
+        .where(Subscription.owner_id == owner_id, Subscription.status == "active")
         .order_by(Subscription.created_at.desc())
         .limit(1)
     )
     subscription = result.scalar_one_or_none()
     if not subscription or _utc(subscription.current_period_end) <= datetime.now(timezone.utc):
         return None
-    # Personal Pro belongs to one account. Only Family and Business plans
-    # extend entitlements to other members of the owner's workspace.
-    if billing_owner.id != user.id and subscription.plan_id not in {"family", "business"}:
-        return None
     return subscription
 
+
+async def get_subscription_for_user(db: AsyncSession, user: User | None) -> Subscription | None:
+    if user is None:
+        return None
+    if not user.team_id or user.team_role == "owner":
+        return await _latest_active_subscription(db, user.id)
+
+    # A paid Family/Business workspace covers its members. If the workspace
+    # owner has no shared plan, preserve a member's own Personal Pro plan.
+    billing_owner = await get_billing_owner(db, user)
+    owner_subscription = await _latest_active_subscription(db, billing_owner.id)
+    if owner_subscription and owner_subscription.plan_id in {"family", "business"}:
+        return owner_subscription
+
+    personal_subscription = await _latest_active_subscription(db, user.id)
+    if personal_subscription and personal_subscription.plan_id == "personal_pro":
+        return personal_subscription
+    return None
 
 async def get_plan_for_user(db: AsyncSession, user: User | None) -> dict:
     subscription = await get_subscription_for_user(db, user)
