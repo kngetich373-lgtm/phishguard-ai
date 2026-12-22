@@ -1,10 +1,11 @@
 import unittest
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 from fastapi import HTTPException
 
-from app.services.subscriptions import PLAN_CATALOG, enforce_scan_quota
+from app.services.subscriptions import PLAN_CATALOG, enforce_scan_quota, get_subscription_for_user
 
 
 class SubscriptionCatalogueTests(unittest.TestCase):
@@ -23,6 +24,24 @@ class SubscriptionCatalogueTests(unittest.TestCase):
         self.assertTrue(PLAN_CATALOG["family"]["shared_team_quota"])
         self.assertTrue(PLAN_CATALOG["business"]["shared_team_quota"])
 
+
+    async def test_team_member_inherits_family_or_business_but_not_personal_pro(self):
+        member = SimpleNamespace(id="member-1", team_id="team-1", team_role="analyst")
+        owner = SimpleNamespace(id="owner-1", team_id="team-1", team_role="owner")
+        for plan_id, expected in (("personal_pro", None), ("family", "family"), ("business", "business")):
+            with self.subTest(plan=plan_id):
+                db = AsyncMock()
+                owner_result = MagicMock()
+                owner_result.scalar_one_or_none.return_value = owner
+                subscription = SimpleNamespace(
+                    plan_id=plan_id,
+                    current_period_end=datetime.now(timezone.utc) + timedelta(days=10),
+                )
+                subscription_result = MagicMock()
+                subscription_result.scalar_one_or_none.return_value = subscription
+                db.execute = AsyncMock(side_effect=[owner_result, subscription_result])
+                actual = await get_subscription_for_user(db, member)
+                self.assertEqual(actual.plan_id if actual else None, expected)
 
 class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
     async def test_anonymous_scans_keep_existing_public_access(self):
