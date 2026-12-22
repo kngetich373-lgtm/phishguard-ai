@@ -19,7 +19,7 @@ from app.auth import get_current_user
 from app.config import get_settings
 from app.database import get_db
 from app.models import PaymentTransaction, Subscription, User
-from app.services.subscriptions import PLAN_CATALOG as PLANS
+from app.services.subscriptions import PLAN_CATALOG as PLANS, get_subscription_for_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/billing", tags=["billing"])
@@ -152,15 +152,8 @@ async def get_my_subscription(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(Subscription)
-        .where(Subscription.owner_id == user.id, Subscription.status == "active")
-        .order_by(Subscription.created_at.desc())
-        .limit(1)
-    )
-    subscription = result.scalar_one_or_none()
-    now = datetime.now(timezone.utc)
-    if not subscription or _as_utc(subscription.current_period_end) <= now:
+    subscription = await get_subscription_for_user(db, user)
+    if not subscription:
         plan = PLANS["free"]
         return {
             "plan": _public_plan(plan),
