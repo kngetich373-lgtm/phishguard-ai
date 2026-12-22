@@ -233,13 +233,24 @@ async def create_checkout(
         select(PaymentTransaction).where(
             PaymentTransaction.owner_id == user.id,
             PaymentTransaction.status == "pending",
-            PaymentTransaction.created_at >= datetime.utcnow() - timedelta(minutes=30),
-        ).limit(1)
+            PaymentTransaction.created_at >= datetime.now(timezone.utc) - timedelta(minutes=35),
+        ).order_by(PaymentTransaction.created_at.desc()).limit(1)
     )
-    if pending_result.scalar_one_or_none():
+    pending_payment = pending_result.scalar_one_or_none()
+    if pending_payment:
+        if (
+            pending_payment.plan_id == payload.plan_id
+            and pending_payment.currency == payload.currency
+            and pending_payment.checkout_url
+        ):
+            return {
+                "checkout_url": pending_payment.checkout_url,
+                "tx_ref": pending_payment.provider_reference,
+                "status": "pending",
+            }
         raise HTTPException(
             status_code=409,
-            detail="You already have a pending checkout. Complete it or wait 30 minutes before starting another.",
+            detail="You already have a pending checkout. Complete it or wait for it to expire before choosing another plan.",
         )
 
     plan = PLANS[payload.plan_id]
@@ -273,6 +284,7 @@ async def create_checkout(
             "title": "PhishGuard AI",
             "description": f"{plan['name']} monthly subscription",
         },
+        "configuration": {"session_duration": 30, "max_retry_attempt": 3},
         "meta": {"owner_id": user.id, "plan_id": payload.plan_id},
     }
     try:
