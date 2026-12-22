@@ -1,0 +1,59 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+from fastapi import HTTPException
+
+from app.services.subscriptions import PLAN_CATALOG, enforce_scan_quota
+
+
+class SubscriptionCatalogueTests(unittest.TestCase):
+    def test_all_paid_plans_have_valid_minor_unit_prices(self):
+        for plan_id in ("personal_pro", "family", "business"):
+            plan = PLAN_CATALOG[plan_id]
+            with self.subTest(plan=plan_id):
+                self.assertGreater(plan["prices"]["KES"], 0)
+                self.assertGreater(plan["prices"]["USD"], 0)
+                self.assertEqual(plan["prices"]["KES"] % 1, 0)
+                self.assertEqual(plan["prices"]["USD"] % 1, 0)
+
+    def test_team_seats_are_explicit_for_each_plan(self):
+        self.assertEqual(PLAN_CATALOG["free"]["limits"]["team_seats"], 1)
+        self.assertEqual(PLAN_CATALOG["personal_pro"]["limits"]["team_seats"], 1)
+        self.assertEqual(PLAN_CATALOG["family"]["limits"]["team_seats"], 5)
+        self.assertEqual(PLAN_CATALOG["business"]["limits"]["team_seats"], 10)
+
+
+class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
+    async def test_anonymous_scans_keep_existing_public_access(self):
+        db = AsyncMock()
+        await enforce_scan_quota(db, None, "url")
+        db.execute.assert_not_awaited()
+
+    async def test_free_user_is_allowed_below_monthly_quota(self):
+        db = AsyncMock()
+        no_subscription = MagicMock()
+        no_subscription.scalar_one_or_none.return_value = None
+        usage = MagicMock()
+        usage.scalar_one.return_value = 299
+        db.execute = AsyncMock(side_effect=[no_subscription, usage])
+
+        await enforce_scan_quota(db, SimpleNamespace(id="user-1"), "url")
+        self.assertEqual(db.execute.await_count, 2)
+
+    async def test_free_user_is_blocked_at_monthly_quota(self):
+        db = AsyncMock()
+        no_subscription = MagicMock()
+        no_subscription.scalar_one_or_none.return_value = None
+        usage = MagicMock()
+        usage.scalar_one.return_value = 300
+        db.execute = AsyncMock(side_effect=[no_subscription, usage])
+
+        with self.assertRaises(HTTPException) as raised:
+            await enforce_scan_quota(db, SimpleNamespace(id="user-1"), "url")
+        self.assertEqual(raised.exception.status_code, 429)
+        self.assertEqual(raised.exception.detail["code"], "monthly_scan_limit_reached")
+
+
+if __name__ == "__main__":
+    unittest.main()
