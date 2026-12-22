@@ -9,7 +9,7 @@ The monetization foundation adds:
 - Server-side transaction verification: `POST /api/billing/verify`.
 - Signed Flutterwave webhook receiver: `POST /api/billing/webhook/flutterwave`.
 - Monthly URL, SMS and email scan quotas for signed-in accounts.
-- Team-seat enforcement when inviting members.
+- Shared scan quotas for Family and Business workspaces; existing team invitation permissions and behavior remain unchanged.
 - Alembic migration `a41b9c7d2e60`.
 
 The first release uses 30-day prepaid subscriptions with manual renewal. It does not silently auto-renew cards or M-Pesa payments. Automatic recurring card billing will be added only after the merchant's Flutterwave plan IDs and recurring webhook lifecycle are configured and tested.
@@ -47,8 +47,8 @@ The browser redirect is not proof of payment. The API calls Flutterwave's transa
 Limits are enforced server-side for signed-in accounts. Free quotas reset on the first day of each UTC calendar month; paid quotas use the subscription billing period. Family and Business quotas are shared across their workspace seats:
 - Free: 300 URL, 30 SMS and 10 email scans per calendar month.
 - Personal Pro: 5,000 URL, 500 SMS and 100 email scans per calendar month.
-- Family: 15,000 URL, 1,500 SMS and 300 email scans per calendar month; up to 5 team seats.
-- Business: 50,000 URL, 5,000 SMS and 1,000 email scans per calendar month; up to 10 team seats.
+- Family: 15,000 URL, 1,500 SMS and 300 email scans per subscription period, shared across the existing team workspace.
+- Business: 50,000 URL, 5,000 SMS and 1,000 email scans per subscription period, shared across the existing team workspace.
 
 Anonymous scans continue to use the existing IP-based API rate limits; monthly account quotas apply after sign-in. Scan quotas are counted from persisted scan records. Concurrent requests may briefly race at the exact quota boundary; an atomic usage ledger is a follow-up before high-volume commercial launch. A dedicated atomic usage ledger is a follow-up before high-volume commercial launch.
 
