@@ -77,6 +77,19 @@ async def _activate_verified_payment(
     payment: PaymentTransaction,
     transaction_id: str,
 ) -> dict:
+    # Serialize activations for one account. PostgreSQL row locks prevent
+    # duplicate callbacks from creating multiple active subscriptions.
+    await db.execute(
+        select(User).where(User.id == payment.owner_id).with_for_update()
+    )
+    locked_result = await db.execute(
+        select(PaymentTransaction)
+        .where(PaymentTransaction.id == payment.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    payment = locked_result.scalar_one()
+
     # Idempotency: repeated browser callbacks/webhooks must not extend a plan twice.
     if payment.status == "successful":
         subscription = await db.get(Subscription, payment.subscription_id) if payment.subscription_id else None
