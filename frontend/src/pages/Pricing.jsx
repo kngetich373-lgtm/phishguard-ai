@@ -76,6 +76,12 @@ export default function Pricing() {
                   <span className="text-sm text-ink/50">/ month</span>
                 </div>
                 <p className="mt-1 text-xs text-ink/45">Billed monthly. Manual renewal.</p>
+                <div className="mt-4 rounded-xl bg-surface/70 p-3">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink/45">Monthly scan allowance</p>
+                  <p className="text-sm font-semibold text-ink">{Number(plan.limits?.url_scans_monthly || 0).toLocaleString()} URL scans</p>
+                  <p className="mt-1 text-xs text-ink/55">{Number(plan.limits?.sms_scans_monthly || 0).toLocaleString()} SMS · {Number(plan.limits?.email_scans_monthly || 0).toLocaleString()} email scans</p>
+                  {plan.shared_team_quota && <p className="mt-2 text-[11px] font-medium text-forest">Shared across your workspace</p>}
+                </div>
                 <div className="my-6 h-px bg-line" />
                 <ul className="flex-1 space-y-3">
                   {(plan.features || []).map((feature) => <li key={feature} className="flex gap-2.5 text-sm text-ink/70"><Check className="mt-0.5 h-4 w-4 shrink-0 text-forest" />{feature}</li>)}
