@@ -157,7 +157,7 @@ async def _activate_verified_payment(
     payment.verified_at = now
 
     # A Family or Business purchase by an individual creates the workspace
-    # use shared workspace scan allowances. Existing workspaces are preserved.
+    # so the owner can use shared workspace scan allowances. Existing workspaces are preserved.
     if payment.plan_id in {"family", "business"}:
         owner = await db.get(User, payment.owner_id)
         if owner and not owner.team_id:
