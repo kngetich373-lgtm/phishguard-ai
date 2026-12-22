@@ -115,3 +115,9 @@ export const deletePersonalAccount = (payload) => client.delete("/privacy/accoun
 export const setupMfa = () => client.post("/auth/mfa/setup");
 export const enableMfa = (code) => client.post("/auth/mfa/enable", { code });
 export const disableMfa = (code) => client.post("/auth/mfa/disable", { code });
+
+// ---- Billing ----
+export const fetchBillingPlans = () => client.get("/billing/plans");
+export const fetchMySubscription = () => client.get("/billing/me");
+export const createBillingCheckout = (payload) => client.post("/billing/checkout", payload);
+export const verifyBillingCheckout = (payload) => client.post("/billing/verify", payload);
