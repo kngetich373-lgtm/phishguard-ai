@@ -20,36 +20,11 @@ from app.auth import get_current_user
 from app.config import get_settings
 from app.database import get_db
 from app.models import PaymentTransaction, Subscription, User
+from app.services.subscriptions import PLAN_CATALOG as PLANS
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/billing", tags=["billing"])
 settings = get_settings()
-
-# Prices are stored in minor currency units (cents) to avoid floating-point
-# errors. Flutterwave receives major units as a decimal string.
-PLANS = {
-    "free": {
-        "id": "free", "name": "Free", "prices": {"KES": 0, "USD": 0},
-        "limits": {"url_scans_monthly": 300, "sms_scans_monthly": 30, "email_scans_monthly": 10, "team_seats": 1},
-        "features": ["Core URL protection", "Basic scan explanations", "Limited scan history"],
-    },
-    "personal_pro": {
-        "id": "personal_pro", "name": "Personal Pro", "prices": {"KES": 29900, "USD": 299},
-        "limits": {"url_scans_monthly": 5000, "sms_scans_monthly": 500, "email_scans_monthly": 100, "team_seats": 1},
-        "features": ["Higher monthly scan limits", "Extended scan history", "Advanced threat explanations", "Priority support"],
-    },
-    "family": {
-        "id": "family", "name": "Family", "prices": {"KES": 69900, "USD": 699},
-        "limits": {"url_scans_monthly": 15000, "sms_scans_monthly": 1500, "email_scans_monthly": 300, "team_seats": 5},
-        "features": ["Everything in Personal Pro", "Up to 5 family profiles", "Shared family threat dashboard"],
-    },
-    "business": {
-        "id": "business", "name": "Business", "prices": {"KES": 249900, "USD": 2499},
-        "limits": {"url_scans_monthly": 50000, "sms_scans_monthly": 5000, "email_scans_monthly": 1000, "team_seats": 10},
-        "features": ["Everything in Personal Pro", "Up to 10 team seats", "Team security dashboard", "Business reporting"],
-    },
-}
-PAID_PLAN_IDS = {"personal_pro", "family", "business"}
 
 
 class CheckoutRequest(BaseModel):
