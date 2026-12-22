@@ -62,6 +62,10 @@ async def get_subscription_for_user(db: AsyncSession, user: User | None) -> Subs
     subscription = result.scalar_one_or_none()
     if not subscription or _utc(subscription.current_period_end) <= datetime.now(timezone.utc):
         return None
+    # Personal Pro belongs to one account. Only Family and Business plans
+    # extend entitlements to other members of the owner's workspace.
+    if billing_owner.id != user.id and subscription.plan_id not in {"family", "business"}:
+        return None
     return subscription
 
 
