@@ -35,17 +35,35 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
-async def get_plan_for_user(db: AsyncSession, user: User | None) -> dict:
+async def get_billing_owner(db: AsyncSession, user: User) -> User:
+    """Use the team's owner subscription for all seats in that workspace."""
+    if not user.team_id or user.team_role == "owner":
+        return user
+    result = await db.execute(
+        select(User).where(User.team_id == user.team_id, User.team_role == "owner").limit(1)
+    )
+    return result.scalar_one_or_none() or user
+
+
+async def get_subscription_for_user(db: AsyncSession, user: User | None) -> Subscription | None:
     if user is None:
-        return PLAN_CATALOG["free"]
+        return None
+    billing_owner = await get_billing_owner(db, user)
     result = await db.execute(
         select(Subscription)
-        .where(Subscription.owner_id == user.id, Subscription.status == "active")
+        .where(Subscription.owner_id == billing_owner.id, Subscription.status == "active")
         .order_by(Subscription.created_at.desc())
         .limit(1)
     )
     subscription = result.scalar_one_or_none()
     if not subscription or _utc(subscription.current_period_end) <= datetime.now(timezone.utc):
+        return None
+    return subscription
+
+
+async def get_plan_for_user(db: AsyncSession, user: User | None) -> dict:
+    subscription = await get_subscription_for_user(db, user)
+    if not subscription:
         return PLAN_CATALOG["free"]
     return PLAN_CATALOG.get(subscription.plan_id, PLAN_CATALOG["free"])
 
