@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth import get_scan_user, require_scan_permission
 from app.database import get_db
+from app.services.subscriptions import enforce_scan_quota
 from app.models import User, Scan, Alert, ScanType, Verdict
 from app.schemas import URLScanRequest, ScanResult
 from app.services.url_detection import generate_report_with_reputation
@@ -73,6 +74,7 @@ async def scan_url(
     current_user: User | None = Depends(get_scan_user),
 ):
     require_scan_permission(current_user)
+    await enforce_scan_quota(db, current_user, "url")
     started = time.monotonic()
     try:
         # URL validation performs DNS resolution. Keep blocking socket work
