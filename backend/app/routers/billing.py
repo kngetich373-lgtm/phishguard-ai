@@ -220,8 +220,8 @@ async def create_checkout(
 ):
     if not settings.flutterwave_secret_key:
         raise HTTPException(status_code=503, detail="Payments are not enabled yet. Please try again later.")
-    if user.team_id and user.team_role != "owner":
-        raise HTTPException(status_code=403, detail="Only the workspace owner can manage its subscription.")
+    if user.team_id and user.team_role != "owner" and payload.plan_id in {"family", "business"}:
+        raise HTTPException(status_code=403, detail="Only the workspace owner can purchase a shared workspace plan.")
 
     active_subscription = await get_subscription_for_user(db, user)
     if active_subscription and active_subscription.plan_id != payload.plan_id:
