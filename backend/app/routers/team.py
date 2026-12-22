@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_user, has_team_admin_role
@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.services.email_delivery import deliver_account_email
 from app.services.auth_sessions import create_one_time_token, consume_one_time_token
 from app.services.auth_sessions import issue_session
+from app.services.subscriptions import get_plan_for_user
 
 router = APIRouter(prefix="/api/team", tags=["team"])
 settings = get_settings()
@@ -39,6 +40,24 @@ async def invite_member(
         raise HTTPException(status_code=400, detail="You must belong to a team to invite members")
     if not has_team_admin_role(current_user):
         raise HTTPException(status_code=403, detail="Only team administrators can invite members")
+
+    plan = await get_plan_for_user(db, current_user)
+    seat_limit = int(plan["limits"].get("team_seats", 1))
+    member_count_result = await db.execute(
+        select(func.count(User.id)).where(User.team_id == current_user.team_id)
+    )
+    member_count = int(member_count_result.scalar_one() or 0)
+    if member_count >= seat_limit:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "team_seat_limit_reached",
+                "message": f"Your {plan['name']} plan includes {seat_limit} team seat(s). Upgrade to invite more members.",
+                "plan_id": plan["id"],
+                "seat_limit": seat_limit,
+                "upgrade_url": "/pricing",
+            },
+        )
 
     existing = await db.execute(select(User).where(User.email == payload.email))
     if existing.scalar_one_or_none():
