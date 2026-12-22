@@ -73,24 +73,14 @@ async def _activate_verified_payment(
     payment: PaymentTransaction,
     transaction_id: str,
 ) -> dict:
-    # Serialize activations for one account. PostgreSQL row locks prevent
-    # duplicate callbacks from creating multiple active subscriptions.
-    await db.execute(
-        select(User).where(User.id == payment.owner_id).with_for_update()
-    )
-    locked_result = await db.execute(
-        select(PaymentTransaction)
-        .where(PaymentTransaction.id == payment.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    payment = locked_result.scalar_one()
-
-    # Idempotency: repeated browser callbacks/webhooks must not extend a plan twice.
+    # A completed payment is safe to return immediately; its status is only
+    # written after a successful server-side verification.
     if payment.status == "successful":
         subscription = await db.get(Subscription, payment.subscription_id) if payment.subscription_id else None
         return {"status": "successful", "plan_id": payment.plan_id, "subscription_id": subscription.id if subscription else None}
 
+    # Verify with the provider before taking database row locks. This avoids
+    # holding an account lock during a potentially slow network request.
     verified = await _verify_flutterwave(transaction_id)
     expected_amount = Decimal(payment.amount_minor) / Decimal(100)
     try:
@@ -105,10 +95,23 @@ async def _activate_verified_payment(
         or str(verified.get("currency", "")).upper() != payment.currency
         or paid_amount < expected_amount
     ):
-        payment.status = "failed"
-        payment.provider_transaction_id = str(transaction_id)
-        await db.commit()
         raise HTTPException(status_code=400, detail="Payment details could not be verified")
+
+    # Serialize activation for this account, then re-read the payment to make
+    # duplicate redirects/webhooks idempotent even when they race.
+    await db.execute(
+        select(User).where(User.id == payment.owner_id).with_for_update()
+    )
+    locked_result = await db.execute(
+        select(PaymentTransaction)
+        .where(PaymentTransaction.id == payment.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    payment = locked_result.scalar_one()
+    if payment.status == "successful":
+        subscription = await db.get(Subscription, payment.subscription_id) if payment.subscription_id else None
+        return {"status": "successful", "plan_id": payment.plan_id, "subscription_id": subscription.id if subscription else None}
 
     now = datetime.now(timezone.utc)
     existing_result = await db.execute(
@@ -119,12 +122,20 @@ async def _activate_verified_payment(
     )
     subscription = existing_result.scalar_one_or_none()
     if subscription:
+        prior_period_end = subscription.current_period_end
+        if prior_period_end.tzinfo is None:
+            prior_period_end = prior_period_end.replace(tzinfo=timezone.utc)
+        period_start = (
+            prior_period_end
+            if subscription.plan_id == payment.plan_id and prior_period_end > now
+            else now
+        )
         subscription.plan_id = payment.plan_id
         subscription.currency = payment.currency
         subscription.amount_minor = payment.amount_minor
         subscription.status = "active"
-        subscription.current_period_start = now
-        subscription.current_period_end = now + timedelta(days=30)
+        subscription.current_period_start = period_start
+        subscription.current_period_end = period_start + timedelta(days=30)
         subscription.cancel_at_period_end = False
         subscription.updated_at = now
     else:
@@ -146,7 +157,7 @@ async def _activate_verified_payment(
     payment.verified_at = now
 
     # A Family or Business purchase by an individual creates the workspace
-    # needed to use the included seats. Existing workspaces are preserved.
+    # use shared workspace scan allowances. Existing workspaces are preserved.
     if payment.plan_id in {"family", "business"}:
         owner = await db.get(User, payment.owner_id)
         if owner and not owner.team_id:
