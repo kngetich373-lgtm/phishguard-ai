@@ -36,7 +36,7 @@ cd backend
 alembic upgrade head
 ```
 
-The migration creates `subscriptions` and `payment_transactions`. The application intentionally does not create production tables automatically at startup.
+The migration creates `subscriptions` and `payment_transactions`. The application intentionally does not create production tables through SQLAlchemy `create_all`. The backend Dockerfile and production Compose command already run `alembic upgrade head` before starting the API. If Render is configured with a native Python runtime instead of the Dockerfile, its start command must run the migration first.
 
 ## Payment verification and activation
 
