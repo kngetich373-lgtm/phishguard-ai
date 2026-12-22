@@ -72,17 +72,26 @@ async def enforce_scan_quota(db: AsyncSession, user: User | None, scan_type: str
     """Enforce monthly quotas for signed-in users before expensive analysis starts."""
     if user is None:
         return
-    plan = await get_plan_for_user(db, user)
+    subscription = await get_subscription_for_user(db, user)
+    plan = PLAN_CATALOG.get(subscription.plan_id, PLAN_CATALOG["free"]) if subscription else PLAN_CATALOG["free"]
     quota_key = f"{scan_type}_scans_monthly"
     limit = int(plan["limits"].get(quota_key, 0))
     now = datetime.now(timezone.utc)
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if subscription:
+        period_start = _utc(subscription.current_period_start).replace(tzinfo=None)
+    else:
+        period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+
+    filters = [
+        Scan.scan_type == ScanType(scan_type),
+        Scan.created_at >= period_start,
+    ]
+    if user.team_id and int(plan["limits"].get("team_seats", 1)) > 1:
+        filters.append(Scan.team_id == user.team_id)
+    else:
+        filters.append(Scan.owner_id == user.id)
     count_result = await db.execute(
-        select(func.count(Scan.id)).where(
-            Scan.owner_id == user.id,
-            Scan.scan_type == ScanType(scan_type),
-            Scan.created_at >= month_start.replace(tzinfo=None),
-        )
+        select(func.count(Scan.id)).where(*filters)
     )
     used = int(count_result.scalar_one() or 0)
     if used >= limit:
