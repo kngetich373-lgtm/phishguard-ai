@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Scan, Subscription, User
+from app.models import Scan, ScanType, Subscription, User
 
 PLAN_CATALOG = {
     "free": {
@@ -62,7 +62,7 @@ async def enforce_scan_quota(db: AsyncSession, user: User | None, scan_type: str
     count_result = await db.execute(
         select(func.count(Scan.id)).where(
             Scan.owner_id == user.id,
-            Scan.scan_type == scan_type,
+            Scan.scan_type == ScanType(scan_type),
             Scan.created_at >= month_start.replace(tzinfo=None),
         )
     )
