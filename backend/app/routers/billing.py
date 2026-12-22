@@ -34,7 +34,7 @@ class CheckoutRequest(BaseModel):
 
 class VerifyRequest(BaseModel):
     tx_ref: str = Field(min_length=12, max_length=128)
-    transaction_id: str = Field(min_length=1, max_length=20, pattern=r"^\\d+$")
+    transaction_id: str = Field(min_length=1, max_length=20, pattern=r"^[0-9]{1,20}$")
 
 
 def _public_plan(plan: dict, currency: str = "KES") -> dict:
