@@ -222,6 +222,26 @@ async def create_checkout(
         raise HTTPException(status_code=503, detail="Payments are not enabled yet. Please try again later.")
     if user.team_id and user.team_role != "owner":
         raise HTTPException(status_code=403, detail="Only the workspace owner can manage its subscription.")
+
+    active_subscription = await get_subscription_for_user(db, user)
+    if active_subscription and active_subscription.plan_id != payload.plan_id:
+        raise HTTPException(
+            status_code=409,
+            detail="Your current plan is still active. You can change plans after it expires.",
+        )
+    pending_result = await db.execute(
+        select(PaymentTransaction).where(
+            PaymentTransaction.owner_id == user.id,
+            PaymentTransaction.status == "pending",
+            PaymentTransaction.created_at >= datetime.utcnow() - timedelta(minutes=30),
+        ).limit(1)
+    )
+    if pending_result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=409,
+            detail="You already have a pending checkout. Complete it or wait 30 minutes before starting another.",
+        )
+
     plan = PLANS[payload.plan_id]
     amount_minor = plan["prices"][payload.currency]
     if amount_minor <= 0:
