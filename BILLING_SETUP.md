@@ -44,13 +44,13 @@ The browser redirect is not proof of payment. The API calls Flutterwave's transa
 
 ## Current plan limits
 
-Limits are enforced server-side for signed-in accounts:
+Limits are enforced server-side for signed-in accounts. Free quotas reset on the first day of each UTC calendar month; paid quotas use the subscription billing period. Family and Business quotas are shared across their workspace seats:
 - Free: 300 URL, 30 SMS and 10 email scans per calendar month.
 - Personal Pro: 5,000 URL, 500 SMS and 100 email scans per calendar month.
 - Family: 15,000 URL, 1,500 SMS and 300 email scans per calendar month; up to 5 team seats.
 - Business: 50,000 URL, 5,000 SMS and 1,000 email scans per calendar month; up to 10 team seats.
 
-Anonymous scans continue to use the existing IP-based API rate limits; monthly account quotas apply after sign-in. Scan quotas are currently counted from persisted scan records, so concurrent requests may briefly race at the exact quota boundary. A dedicated atomic usage ledger is a follow-up before high-volume commercial launch.
+Anonymous scans continue to use the existing IP-based API rate limits; monthly account quotas apply after sign-in. Scan quotas are counted from persisted scan records. Concurrent requests may briefly race at the exact quota boundary; an atomic usage ledger is a follow-up before high-volume commercial launch. A dedicated atomic usage ledger is a follow-up before high-volume commercial launch.
 
 ## Before public launch
 
