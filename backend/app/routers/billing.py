@@ -3,7 +3,6 @@
 Payment state is granted only after server-side verification with Flutterwave.
 The browser redirect is never treated as proof of payment.
 """
-import hashlib
 import hmac
 import logging
 import uuid
@@ -11,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
