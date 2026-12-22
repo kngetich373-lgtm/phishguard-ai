@@ -96,43 +96,75 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         if settings.environment in {"production", "prod"}:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if request.url.path.startswith((
+            "/api/auth/", "/api/team/", "/api/privacy/",
+            "/api/reports/", "/api/alerts/",
+        )):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Pragma"] = "no-cache"
         return response
 
 
 class SimpleRateLimitMiddleware(BaseHTTPMiddleware):
+    """Apply a global write limit plus stricter limits to authentication and scans."""
+
+    WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+    AUTH_PATHS = {
+        "/api/auth/login",
+        "/api/auth/register",
+        "/api/auth/password-reset/request",
+        "/api/auth/password-reset/confirm",
+        "/api/auth/email-verification/confirm",
+        "/api/team/invite",
+        "/api/team/invite/accept",
+    }
+
     def __init__(self, app):
         super().__init__(app)
         self.requests: dict[str, list[float]] = defaultdict(list)
         self.redis = redis_client
 
+    async def _over_limit(self, key: str, limit: int, now: float) -> bool:
+        if self.redis:
+            bucket = int(time.time() // 60)
+            redis_key = f"phishguard:rate:{key}:{bucket}"
+            count = await self.redis.incr(redis_key)
+            if count == 1:
+                await self.redis.expire(redis_key, 120)
+            return count > limit
+
+        window = [
+            timestamp for timestamp in self.requests[key]
+            if now - timestamp < 60
+        ]
+        if len(window) >= limit:
+            self.requests[key] = window
+            return True
+        window.append(now)
+        self.requests[key] = window
+        return False
+
     async def dispatch(self, request: Request, call_next):
-        if request.method in {"POST", "PUT", "DELETE"}:
+        if request.method in self.WRITE_METHODS:
             client = request.client.host if request.client else "unknown"
+            path = request.url.path
             now = time.monotonic()
+            limits = [("global", 60)]
+            if path in self.AUTH_PATHS:
+                limits.append(("auth", 10))
+            elif path.startswith(("/api/scan/url", "/api/scan/sms", "/api/scan/email")):
+                limits.append(("scan", 20))
+
             try:
-                if self.redis:
-                    bucket = int(time.time() // 60)
-                    key = f"phishguard:rate:{client}:{bucket}"
-                    count = await self.redis.incr(key)
-                    if count == 1:
-                        await self.redis.expire(key, 120)
-                    if count > 60:
+                for scope, limit in limits:
+                    # Preserve the legacy global bucket key; scoped buckets add stricter limits.
+                    key = client if scope == "global" else f"{client}:{scope}"
+                    if await self._over_limit(key, limit, now):
                         return JSONResponse(
                             status_code=429,
                             content={"detail": "Too many requests; retry later"},
+                            headers={"Retry-After": "60"},
                         )
-                else:
-                    window = [
-                        timestamp for timestamp in self.requests[client]
-                        if now - timestamp < 60
-                    ]
-                    if len(window) >= 60:
-                        return JSONResponse(
-                            status_code=429,
-                            content={"detail": "Too many requests; retry later"},
-                        )
-                    window.append(now)
-                    self.requests[client] = window
             except Exception:
                 logger.exception("Rate-limit backend request failed")
                 if settings.environment in {"production", "prod"}:
@@ -159,9 +191,16 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-Metrics-Token",
+        "X-Request-ID",
+        "X-API-Key",
+    ],
     expose_headers=["X-Request-ID"],
+    max_age=600,
 )
 
 app.include_router(auth.router)

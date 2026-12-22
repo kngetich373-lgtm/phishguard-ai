@@ -209,6 +209,46 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(valid_response.status_code, 200, valid_response.text)
 
+    def test_cors_rejects_unapproved_methods_and_headers(self):
+        allowed = self.client.options(
+            "/api/reports/history",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "PATCH",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        self.assertEqual(allowed.status_code, 200, allowed.text)
+        self.assertIn("PATCH", allowed.headers.get("access-control-allow-methods", ""))
+        self.assertNotIn("*", allowed.headers.get("access-control-allow-origin", ""))
+
+        rejected = self.client.options(
+            "/api/reports/history",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "TRACE",
+                "Access-Control-Request-Headers": "x-unapproved-header",
+            },
+        )
+        self.assertEqual(rejected.status_code, 400)
+
+    def test_authentication_endpoints_have_a_stricter_rate_limit(self):
+        statuses = []
+        for _ in range(11):
+            response = self.client.post(
+                "/api/auth/login",
+                json={"email": "unknown@example.com", "password": "not-the-password"},
+            )
+            statuses.append(response.status_code)
+        self.assertEqual(statuses[:10], [401] * 10)
+        self.assertEqual(statuses[10], 429)
+
+    def test_sensitive_api_responses_are_not_cached(self):
+        response = self.client.get("/api/auth/me")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers.get("cache-control"), "no-store")
+        self.assertEqual(response.headers.get("pragma"), "no-cache")
+
     def test_registration_enforces_password_length_and_bcrypt_byte_limit(self):
         from pydantic import ValidationError
         from app.schemas import UserCreate
