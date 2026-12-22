@@ -1,0 +1,81 @@
+"""Plan catalogue and server-side scan entitlements."""
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Scan, Subscription, User
+
+PLAN_CATALOG = {
+    "free": {
+        "id": "free", "name": "Free", "prices": {"KES": 0, "USD": 0},
+        "limits": {"url_scans_monthly": 300, "sms_scans_monthly": 30, "email_scans_monthly": 10, "team_seats": 1},
+        "features": ["Core URL protection", "Basic scan explanations", "Limited scan history"],
+    },
+    "personal_pro": {
+        "id": "personal_pro", "name": "Personal Pro", "prices": {"KES": 29900, "USD": 299},
+        "limits": {"url_scans_monthly": 5000, "sms_scans_monthly": 500, "email_scans_monthly": 100, "team_seats": 1},
+        "features": ["Higher monthly scan limits", "Extended scan history", "Advanced threat explanations", "Priority support"],
+    },
+    "family": {
+        "id": "family", "name": "Family", "prices": {"KES": 69900, "USD": 699},
+        "limits": {"url_scans_monthly": 15000, "sms_scans_monthly": 1500, "email_scans_monthly": 300, "team_seats": 5},
+        "features": ["Everything in Personal Pro", "Up to 5 family profiles", "Shared family threat dashboard"],
+    },
+    "business": {
+        "id": "business", "name": "Business", "prices": {"KES": 249900, "USD": 2499},
+        "limits": {"url_scans_monthly": 50000, "sms_scans_monthly": 5000, "email_scans_monthly": 1000, "team_seats": 10},
+        "features": ["Everything in Personal Pro", "Up to 10 team seats", "Team security dashboard", "Business reporting"],
+    },
+}
+
+
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+async def get_plan_for_user(db: AsyncSession, user: User | None) -> dict:
+    if user is None:
+        return PLAN_CATALOG["free"]
+    result = await db.execute(
+        select(Subscription)
+        .where(Subscription.owner_id == user.id, Subscription.status == "active")
+        .order_by(Subscription.created_at.desc())
+        .limit(1)
+    )
+    subscription = result.scalar_one_or_none()
+    if not subscription or _utc(subscription.current_period_end) <= datetime.now(timezone.utc):
+        return PLAN_CATALOG["free"]
+    return PLAN_CATALOG.get(subscription.plan_id, PLAN_CATALOG["free"])
+
+
+async def enforce_scan_quota(db: AsyncSession, user: User | None, scan_type: str) -> None:
+    """Enforce monthly quotas for signed-in users before expensive analysis starts."""
+    if user is None:
+        return
+    plan = await get_plan_for_user(db, user)
+    quota_key = f"{scan_type}_scans_monthly"
+    limit = int(plan["limits"].get(quota_key, 0))
+    now = datetime.now(timezone.utc)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    count_result = await db.execute(
+        select(func.count(Scan.id)).where(
+            Scan.owner_id == user.id,
+            Scan.scan_type == scan_type,
+            Scan.created_at >= month_start.replace(tzinfo=None),
+        )
+    )
+    used = int(count_result.scalar_one() or 0)
+    if used >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "monthly_scan_limit_reached",
+                "message": f"You have used all {limit} {scan_type.upper()} scans included in your {plan['name']} plan this month.",
+                "plan_id": plan["id"],
+                "limit": limit,
+                "used": used,
+                "upgrade_url": "/pricing",
+            },
+        )
