@@ -232,6 +232,17 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(rejected.status_code, 400)
 
+    def test_authentication_endpoints_have_a_stricter_rate_limit(self):
+        statuses = []
+        for _ in range(11):
+            response = self.client.post(
+                "/api/auth/login",
+                json={"email": "unknown@example.com", "password": "not-the-password"},
+            )
+            statuses.append(response.status_code)
+        self.assertEqual(statuses[:10], [401] * 10)
+        self.assertEqual(statuses[10], 429)
+
     def test_sensitive_api_responses_are_not_cached(self):
         response = self.client.get("/api/auth/me")
         self.assertEqual(response.status_code, 401)
