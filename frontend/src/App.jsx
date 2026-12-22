@@ -20,6 +20,8 @@ import ResetPassword from "./pages/ResetPassword";
 import ApiAccess from "./pages/ApiAccess";
 import Privacy from "./pages/Privacy";
 import Security from "./pages/Security";
+import Pricing from "./pages/Pricing";
+import BillingReturn from "./pages/BillingReturn";
 
 function AppShell({ children }) {
   return (
@@ -38,6 +40,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/pricing" element={<AppShell><Pricing /></AppShell>} />
+      <Route path="/billing/return" element={<BillingReturn />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/register" element={<Register />} />
       <Route path="/accept-team-invite" element={<AcceptTeamInvite />} />
