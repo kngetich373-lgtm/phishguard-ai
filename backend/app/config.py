@@ -62,6 +62,15 @@ class Settings(BaseSettings):
     github_oauth_client_secret: str = Field(default="", repr=False)
     github_oauth_redirect_uri: str = "http://localhost:8000/api/auth/oauth/github/callback"
 
+    flutterwave_secret_key: str = Field(default="", repr=False, validation_alias="FLW_SECRET_KEY")
+    flutterwave_webhook_hash: str = Field(default="", repr=False, validation_alias="FLW_WEBHOOK_HASH")
+    flutterwave_plan_personal_pro_kes: str = Field(default="", repr=False, validation_alias="FLW_PLAN_PERSONAL_PRO_KES")
+    flutterwave_plan_personal_pro_usd: str = Field(default="", repr=False, validation_alias="FLW_PLAN_PERSONAL_PRO_USD")
+    flutterwave_plan_family_kes: str = Field(default="", repr=False, validation_alias="FLW_PLAN_FAMILY_KES")
+    flutterwave_plan_family_usd: str = Field(default="", repr=False, validation_alias="FLW_PLAN_FAMILY_USD")
+    flutterwave_plan_business_kes: str = Field(default="", repr=False, validation_alias="FLW_PLAN_BUSINESS_KES")
+    flutterwave_plan_business_usd: str = Field(default="", repr=False, validation_alias="FLW_PLAN_BUSINESS_USD")
+
     anthropic_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = Field(default=587, ge=1, le=65535)
