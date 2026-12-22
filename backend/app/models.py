@@ -201,7 +201,7 @@ class PaymentTransaction(Base):
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     subscription_id: Mapped[str | None] = mapped_column(ForeignKey("subscriptions.id"), nullable=True)
     provider: Mapped[str] = mapped_column(String(32), nullable=False, default="flutterwave")
-    provider_reference: Mapped[str] = mapped_column(String(128), unique=True, index=True, nullable=False)
+    provider_reference: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     provider_transaction_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     plan_id: Mapped[str] = mapped_column(String(64), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
