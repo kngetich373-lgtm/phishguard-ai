@@ -63,6 +63,10 @@ class VerifyRequest(BaseModel):
     transaction_id: str = Field(min_length=1, max_length=64)
 
 
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 def _public_plan(plan: dict, currency: str = "KES") -> dict:
     amount_minor = plan["prices"][currency]
     return {
@@ -182,7 +186,7 @@ async def get_my_subscription(
     )
     subscription = result.scalar_one_or_none()
     now = datetime.now(timezone.utc)
-    if not subscription or subscription.current_period_end <= now:
+    if not subscription or _as_utc(subscription.current_period_end) <= now:
         plan = PLANS["free"]
         return {
             "plan": _public_plan(plan),
