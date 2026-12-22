@@ -26,21 +26,40 @@ class SubscriptionCatalogueTests(unittest.TestCase):
 
 
 class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
-    async def test_team_member_inherits_family_or_business_but_not_personal_pro(self):
+    async def test_team_member_inherits_shared_plan_and_keeps_own_personal_pro(self):
         member = SimpleNamespace(id="member-1", team_id="team-1", team_role="analyst")
         owner = SimpleNamespace(id="owner-1", team_id="team-1", team_role="owner")
-        for plan_id, expected in (("personal_pro", None), ("family", "family"), ("business", "business")):
-            with self.subTest(plan=plan_id):
+
+        for owner_plan, member_plan, expected in (
+            ("personal_pro", None, None),
+            ("family", None, "family"),
+            ("business", None, "business"),
+            (None, "personal_pro", "personal_pro"),
+        ):
+            with self.subTest(owner_plan=owner_plan, member_plan=member_plan):
                 db = AsyncMock()
                 owner_result = MagicMock()
                 owner_result.scalar_one_or_none.return_value = owner
-                subscription = SimpleNamespace(
-                    plan_id=plan_id,
-                    current_period_end=datetime.now(timezone.utc) + timedelta(days=10),
+
+                owner_subscription_result = MagicMock()
+                owner_subscription_result.scalar_one_or_none.return_value = (
+                    SimpleNamespace(
+                        plan_id=owner_plan,
+                        current_period_end=datetime.now(timezone.utc) + timedelta(days=10),
+                    )
+                    if owner_plan else None
                 )
-                subscription_result = MagicMock()
-                subscription_result.scalar_one_or_none.return_value = subscription
-                db.execute = AsyncMock(side_effect=[owner_result, subscription_result])
+                member_subscription_result = MagicMock()
+                member_subscription_result.scalar_one_or_none.return_value = (
+                    SimpleNamespace(
+                        plan_id=member_plan,
+                        current_period_end=datetime.now(timezone.utc) + timedelta(days=10),
+                    )
+                    if member_plan else None
+                )
+                db.execute = AsyncMock(
+                    side_effect=[owner_result, owner_subscription_result, member_subscription_result]
+                )
                 actual = await get_subscription_for_user(db, member)
                 self.assertEqual(actual.plan_id if actual else None, expected)
 
