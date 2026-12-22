@@ -10,23 +10,27 @@ from app.models import Scan, ScanType, Subscription, User
 PLAN_CATALOG = {
     "free": {
         "id": "free", "name": "Free", "prices": {"KES": 0, "USD": 0},
-        "limits": {"url_scans_monthly": 300, "sms_scans_monthly": 30, "email_scans_monthly": 10, "team_seats": 1},
+        "limits": {"url_scans_monthly": 300, "sms_scans_monthly": 30, "email_scans_monthly": 10},
+        "shared_team_quota": False,
         "features": ["Core URL protection", "Basic scan explanations", "Limited scan history"],
     },
     "personal_pro": {
         "id": "personal_pro", "name": "Personal Pro", "prices": {"KES": 29900, "USD": 299},
-        "limits": {"url_scans_monthly": 5000, "sms_scans_monthly": 500, "email_scans_monthly": 100, "team_seats": 1},
+        "limits": {"url_scans_monthly": 5000, "sms_scans_monthly": 500, "email_scans_monthly": 100},
+        "shared_team_quota": False,
         "features": ["Higher monthly scan limits", "Extended scan history", "Advanced threat explanations", "Priority support"],
     },
     "family": {
         "id": "family", "name": "Family", "prices": {"KES": 69900, "USD": 699},
-        "limits": {"url_scans_monthly": 15000, "sms_scans_monthly": 1500, "email_scans_monthly": 300, "team_seats": 5},
-        "features": ["Everything in Personal Pro", "Up to 5 linked team accounts", "Shared team threat dashboard"],
+        "limits": {"url_scans_monthly": 15000, "sms_scans_monthly": 1500, "email_scans_monthly": 300},
+        "shared_team_quota": True,
+        "features": ["Everything in Personal Pro", "Shared family scan allowance", "Shared team threat dashboard"],
     },
     "business": {
         "id": "business", "name": "Business", "prices": {"KES": 249900, "USD": 2499},
-        "limits": {"url_scans_monthly": 50000, "sms_scans_monthly": 5000, "email_scans_monthly": 1000, "team_seats": 10},
-        "features": ["Everything in Personal Pro", "Up to 10 team seats", "Team security dashboard", "Business reporting"],
+        "limits": {"url_scans_monthly": 50000, "sms_scans_monthly": 5000, "email_scans_monthly": 1000},
+        "shared_team_quota": True,
+        "features": ["Everything in Personal Pro", "Shared team scan allowance", "Team security dashboard", "Business reporting"],
     },
 }
 
@@ -86,7 +90,7 @@ async def enforce_scan_quota(db: AsyncSession, user: User | None, scan_type: str
         Scan.scan_type == ScanType(scan_type),
         Scan.created_at >= period_start,
     ]
-    if user.team_id and int(plan["limits"].get("team_seats", 1)) > 1:
+    if user.team_id and plan.get("shared_team_quota", False):
         filters.append(Scan.team_id == user.team_id)
     else:
         filters.append(Scan.owner_id == user.id)
