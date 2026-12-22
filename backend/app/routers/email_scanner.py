@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
+from app.services.subscriptions import enforce_scan_quota
 from app.models import Scan, Alert, ScanType, Verdict
 from app.schemas import EmailScanRequest, ScanResult
 from app.services.email_detection import score_email
@@ -31,6 +32,7 @@ async def scan_email(
 ):
     """Score a raw subject/body/sender - paste-in mode, or fed by the Gmail sync below."""
     require_scan_permission(current_user)
+    await enforce_scan_quota(db, current_user, "email")
     # Email scoring inspects embedded URLs and can perform external
     # reputation checks. Run it in a worker thread rather than blocking the
     # async request loop, which also serves health checks and WebSockets.
