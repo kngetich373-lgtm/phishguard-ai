@@ -12,25 +12,25 @@ PLAN_CATALOG = {
         "id": "free", "name": "Free", "prices": {"KES": 0, "USD": 0},
         "limits": {"url_scans_monthly": 300, "sms_scans_monthly": 30, "email_scans_monthly": 10},
         "shared_team_quota": False,
-        "features": ["Core URL protection", "Basic scan explanations", "Limited scan history"],
+        "features": ["URL, SMS and email phishing analysis", "Explainable risk results", "Standard monthly scan allowance"],
     },
     "personal_pro": {
         "id": "personal_pro", "name": "Personal Pro", "prices": {"KES": 29900, "USD": 299},
         "limits": {"url_scans_monthly": 5000, "sms_scans_monthly": 500, "email_scans_monthly": 100},
         "shared_team_quota": False,
-        "features": ["Higher monthly scan limits", "Extended scan history", "Advanced threat explanations", "Priority support"],
+        "features": ["Higher monthly scan allowances", "Individual account quota", "Explainable detection results"],
     },
     "family": {
         "id": "family", "name": "Family", "prices": {"KES": 69900, "USD": 699},
         "limits": {"url_scans_monthly": 15000, "sms_scans_monthly": 1500, "email_scans_monthly": 300},
         "shared_team_quota": True,
-        "features": ["Everything in Personal Pro", "Shared family scan allowance", "Shared team threat dashboard"],
+        "features": ["Higher shared monthly scan allowance", "Quota shared across your existing workspace", "Team-based scan visibility"],
     },
     "business": {
         "id": "business", "name": "Business", "prices": {"KES": 249900, "USD": 2499},
         "limits": {"url_scans_monthly": 50000, "sms_scans_monthly": 5000, "email_scans_monthly": 1000},
         "shared_team_quota": True,
-        "features": ["Everything in Personal Pro", "Shared team scan allowance", "Team security dashboard", "Business reporting"],
+        "features": ["Highest shared monthly scan allowance", "Quota shared across your existing workspace", "Team-based scan visibility"],
     },
 }
 
