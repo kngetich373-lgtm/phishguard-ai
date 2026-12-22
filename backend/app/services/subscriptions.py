@@ -21,7 +21,7 @@ PLAN_CATALOG = {
     "family": {
         "id": "family", "name": "Family", "prices": {"KES": 69900, "USD": 699},
         "limits": {"url_scans_monthly": 15000, "sms_scans_monthly": 1500, "email_scans_monthly": 300, "team_seats": 5},
-        "features": ["Everything in Personal Pro", "Up to 5 family profiles", "Shared family threat dashboard"],
+        "features": ["Everything in Personal Pro", "Up to 5 linked team accounts", "Shared team threat dashboard"],
     },
     "business": {
         "id": "business", "name": "Business", "prices": {"KES": 249900, "USD": 2499},
