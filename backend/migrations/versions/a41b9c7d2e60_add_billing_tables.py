@@ -63,10 +63,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_payment_transactions_status", table_name="payment_transactions")
-    op.drop_index("ix_payment_transactions_owner_id", table_name="payment_transactions")
-    op.drop_table("payment_transactions")
-    op.drop_index("ix_subscriptions_provider_subscription_id", table_name="subscriptions")
-    op.drop_index("ix_subscriptions_status", table_name="subscriptions")
-    op.drop_index("ix_subscriptions_owner_id", table_name="subscriptions")
-    op.drop_table("subscriptions")
+    raise RuntimeError(
+        "Downgrading would discard payment and subscription audit records. "
+        "Restore a verified backup or apply a reviewed forward migration."
+    )
