@@ -273,7 +273,7 @@ async def create_checkout(
     amount = f"{Decimal(amount_minor) / Decimal(100):.2f}"
     customer = {"email": user.email, "name": user.full_name or user.email}
     if payload.phone_number:
-        customer["phone_number"] = payload.phone_number
+        customer["phonenumber"] = payload.phone_number
     checkout_payload = {
         "tx_ref": tx_ref,
         "amount": amount,
@@ -284,7 +284,7 @@ async def create_checkout(
             "title": "PhishGuard AI",
             "description": f"{plan['name']} monthly subscription",
         },
-        "configuration": {"session_duration": 30, "max_retry_attempt": 3},
+        "configurations": {"session_duration": 30, "max_retry_attempt": 3},
         "meta": {"owner_id": user.id, "plan_id": payload.plan_id},
     }
     try:
