@@ -59,13 +59,11 @@ def upgrade() -> None:
         sa.UniqueConstraint("provider_transaction_id"),
     )
     op.create_index("ix_payment_transactions_owner_id", "payment_transactions", ["owner_id"])
-    op.create_index("ix_payment_transactions_provider_reference", "payment_transactions", ["provider_reference"])
     op.create_index("ix_payment_transactions_status", "payment_transactions", ["status"])
 
 
 def downgrade() -> None:
     op.drop_index("ix_payment_transactions_status", table_name="payment_transactions")
-    op.drop_index("ix_payment_transactions_provider_reference", table_name="payment_transactions")
     op.drop_index("ix_payment_transactions_owner_id", table_name="payment_transactions")
     op.drop_table("payment_transactions")
     op.drop_index("ix_subscriptions_provider_subscription_id", table_name="subscriptions")
