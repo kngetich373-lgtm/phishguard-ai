@@ -157,7 +157,8 @@ class SimpleRateLimitMiddleware(BaseHTTPMiddleware):
 
             try:
                 for scope, limit in limits:
-                    key = f"{client}:{scope}"
+                    # Preserve the legacy global bucket key; scoped buckets add stricter limits.
+                    key = client if scope == "global" else f"{client}:{scope}"
                     if await self._over_limit(key, limit, now):
                         return JSONResponse(
                             status_code=429,
