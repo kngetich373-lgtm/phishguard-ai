@@ -2,7 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   ShieldCheck, Link2, MessageSquareWarning, Mail, Bell,
-  LayoutDashboard, FileBarChart, Users, KeyRound, LogOut, Menu, X,
+  LayoutDashboard, FileBarChart, Users, KeyRound, CreditCard, LogOut, Menu, X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -12,6 +12,9 @@ const NAV = [
     { to: "/scan/sms", label: "SMS Analyzer", icon: MessageSquareWarning },
     { to: "/scan/email", label: "Email Scanner", icon: Mail },
     { to: "/alerts", label: "Real-Time Alerts", icon: Bell },
+  ]},
+  { section: "Plans", items: [
+    { to: "/pricing", label: "Plans & Billing", icon: CreditCard },
   ]},
   { section: "For Business", items: [
     { to: "/dashboard", label: "Team Dashboard", icon: LayoutDashboard },
