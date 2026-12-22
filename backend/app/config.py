@@ -64,12 +64,6 @@ class Settings(BaseSettings):
 
     flutterwave_secret_key: str = Field(default="", repr=False, validation_alias="FLW_SECRET_KEY")
     flutterwave_webhook_hash: str = Field(default="", repr=False, validation_alias="FLW_WEBHOOK_HASH")
-    flutterwave_plan_personal_pro_kes: str = Field(default="", repr=False, validation_alias="FLW_PLAN_PERSONAL_PRO_KES")
-    flutterwave_plan_personal_pro_usd: str = Field(default="", repr=False, validation_alias="FLW_PLAN_PERSONAL_PRO_USD")
-    flutterwave_plan_family_kes: str = Field(default="", repr=False, validation_alias="FLW_PLAN_FAMILY_KES")
-    flutterwave_plan_family_usd: str = Field(default="", repr=False, validation_alias="FLW_PLAN_FAMILY_USD")
-    flutterwave_plan_business_kes: str = Field(default="", repr=False, validation_alias="FLW_PLAN_BUSINESS_KES")
-    flutterwave_plan_business_usd: str = Field(default="", repr=False, validation_alias="FLW_PLAN_BUSINESS_USD")
 
     anthropic_api_key: str = ""
     smtp_host: str = ""
