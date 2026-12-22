@@ -40,7 +40,7 @@ def _utc(value: datetime) -> datetime:
 
 
 async def get_billing_owner(db: AsyncSession, user: User) -> User:
-    """Use the team's owner subscription for all seats in that workspace."""
+    """Resolve the team owner for shared Family and Business entitlements."""
     if not user.team_id or user.team_role == "owner":
         return user
     result = await db.execute(
