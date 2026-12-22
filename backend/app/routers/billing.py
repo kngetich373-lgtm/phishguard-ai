@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import get_current_user
 from app.config import get_settings
 from app.database import get_db
-from app.models import PaymentTransaction, Subscription, User
+from app.models import PaymentTransaction, Subscription, Team, User
 from app.services.subscriptions import PLAN_CATALOG as PLANS, get_subscription_for_user
 
 logger = logging.getLogger(__name__)
@@ -135,6 +135,21 @@ async def _activate_verified_payment(
     payment.status = "successful"
     payment.provider_transaction_id = str(transaction_id)
     payment.verified_at = now
+
+    # A Family or Business purchase by an individual creates the workspace
+    # needed to use the included seats. Existing workspaces are preserved.
+    if payment.plan_id in {"family", "business"}:
+        owner = await db.get(User, payment.owner_id)
+        if owner and not owner.team_id:
+            suffix = "Family" if payment.plan_id == "family" else "Workspace"
+            team_name = f"{(owner.full_name or owner.email.split('@')[0])[:90]}'s {suffix}"
+            team = Team(name=team_name[:120])
+            db.add(team)
+            await db.flush()
+            owner.team_id = team.id
+            owner.team_role = "owner"
+            owner.is_admin = True
+
     await db.flush()
     payment.subscription_id = subscription.id
     await db.commit()
@@ -185,6 +200,8 @@ async def create_checkout(
 ):
     if not settings.flutterwave_secret_key:
         raise HTTPException(status_code=503, detail="Payments are not enabled yet. Please try again later.")
+    if user.team_id and user.team_role != "owner":
+        raise HTTPException(status_code=403, detail="Only the workspace owner can manage its subscription.")
     plan = PLANS[payload.plan_id]
     amount_minor = plan["prices"][payload.currency]
     if amount_minor <= 0:
