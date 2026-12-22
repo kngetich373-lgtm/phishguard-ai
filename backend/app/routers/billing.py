@@ -34,11 +34,7 @@ class CheckoutRequest(BaseModel):
 
 class VerifyRequest(BaseModel):
     tx_ref: str = Field(min_length=12, max_length=128)
-    transaction_id: str = Field(min_length=1, max_length=64)
-
-
-def _as_utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    transaction_id: str = Field(min_length=1, max_length=20, pattern=r"^\\d+$")
 
 
 def _public_plan(plan: dict, currency: str = "KES") -> dict:
@@ -306,7 +302,7 @@ async def flutterwave_webhook(
         transaction_id = data.get("id")
     except (ValueError, AttributeError):
         raise HTTPException(status_code=400, detail="Invalid webhook payload") from None
-    if not tx_ref or not transaction_id:
+    if not tx_ref or not transaction_id or not str(transaction_id).isdigit() or len(str(transaction_id)) > 20:
         return {"received": True}
     result = await db.execute(
         select(PaymentTransaction).where(
