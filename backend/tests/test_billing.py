@@ -17,11 +17,11 @@ class SubscriptionCatalogueTests(unittest.TestCase):
                 self.assertEqual(plan["prices"]["KES"] % 1, 0)
                 self.assertEqual(plan["prices"]["USD"] % 1, 0)
 
-    def test_team_seats_are_explicit_for_each_plan(self):
-        self.assertEqual(PLAN_CATALOG["free"]["limits"]["team_seats"], 1)
-        self.assertEqual(PLAN_CATALOG["personal_pro"]["limits"]["team_seats"], 1)
-        self.assertEqual(PLAN_CATALOG["family"]["limits"]["team_seats"], 5)
-        self.assertEqual(PLAN_CATALOG["business"]["limits"]["team_seats"], 10)
+    def test_paid_workspace_plans_share_usage_without_restricting_existing_team_access(self):
+        self.assertFalse(PLAN_CATALOG["free"]["shared_team_quota"])
+        self.assertFalse(PLAN_CATALOG["personal_pro"]["shared_team_quota"])
+        self.assertTrue(PLAN_CATALOG["family"]["shared_team_quota"])
+        self.assertTrue(PLAN_CATALOG["business"]["shared_team_quota"])
 
 
 class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
@@ -50,7 +50,7 @@ class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
         db.execute = AsyncMock(side_effect=[no_subscription, usage])
 
         with self.assertRaises(HTTPException) as raised:
-            await enforce_scan_quota(db, SimpleNamespace(id="user-1"), "url")
+            await enforce_scan_quota(db, SimpleNamespace(id="user-1", team_id=None, team_role=None), "url")
         self.assertEqual(raised.exception.status_code, 429)
         self.assertEqual(raised.exception.detail["code"], "monthly_scan_limit_reached")
 
