@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
+from app.services.subscriptions import enforce_scan_quota
 from app.models import Scan, Alert, ScanType, Verdict
 from app.schemas import SMSScanRequest, ScanResult
 from app.services.sms_detection import score_sms
@@ -30,6 +31,7 @@ async def scan_sms(
     current_user: User | None = Depends(get_scan_user),
 ):
     require_scan_permission(current_user)
+    await enforce_scan_quota(db, current_user, "sms")
     # SMS scoring can inspect embedded URLs and perform DNS/WHOIS/redirect
     # checks. Keep this blocking work out of the event loop so one slow
     # reputation lookup cannot stall unrelated API requests or WebSockets.

@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     github_oauth_client_secret: str = Field(default="", repr=False)
     github_oauth_redirect_uri: str = "http://localhost:8000/api/auth/oauth/github/callback"
 
+    flutterwave_secret_key: str = Field(default="", repr=False, validation_alias="FLW_SECRET_KEY")
+    flutterwave_webhook_hash: str = Field(default="", repr=False, validation_alias="FLW_WEBHOOK_HASH")
+
     anthropic_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = Field(default=587, ge=1, le=65535)
