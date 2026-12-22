@@ -25,6 +25,7 @@ class SubscriptionCatalogueTests(unittest.TestCase):
         self.assertTrue(PLAN_CATALOG["business"]["shared_team_quota"])
 
 
+class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
     async def test_team_member_inherits_family_or_business_but_not_personal_pro(self):
         member = SimpleNamespace(id="member-1", team_id="team-1", team_role="analyst")
         owner = SimpleNamespace(id="owner-1", team_id="team-1", team_role="owner")
@@ -43,7 +44,6 @@ class SubscriptionCatalogueTests(unittest.TestCase):
                 actual = await get_subscription_for_user(db, member)
                 self.assertEqual(actual.plan_id if actual else None, expected)
 
-class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
     async def test_anonymous_scans_keep_existing_public_access(self):
         db = AsyncMock()
         await enforce_scan_quota(db, None, "url")
