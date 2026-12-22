@@ -38,7 +38,7 @@ class ScanQuotaTests(unittest.IsolatedAsyncioTestCase):
         usage.scalar_one.return_value = 299
         db.execute = AsyncMock(side_effect=[no_subscription, usage])
 
-        await enforce_scan_quota(db, SimpleNamespace(id="user-1"), "url")
+        await enforce_scan_quota(db, SimpleNamespace(id="user-1", team_id=None, team_role=None), "url")
         self.assertEqual(db.execute.await_count, 2)
 
     async def test_free_user_is_blocked_at_monthly_quota(self):
